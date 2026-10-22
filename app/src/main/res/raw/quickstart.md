@@ -54,7 +54,7 @@ Paths such as `maps/level 3.jpg` match campaign-relative paths recorded when add
 - Hold a tab name or reference indicator for more actions.
 - Choose **Move to reference pane** from a tab menu to move it into the reference pane; an existing document reference takes its place in the tab strip. Choose **Make a regular tab** from the reference menu to bring it back. The last regular tab can only move when there is a document reference to swap with. Document references are restored when you reopen the app.
 - Tap headings in Markdown notes to fold them. It works here too :)
-- Tap the page number at the top right to jump to a specific page.
+- Tap the page number at the top right to open a specific page in a new tab named **Page 12**, for example. The previous tab keeps its reading position. Page jumps inside the reference pane stay in that pane.
 - Turn on fullscreen in **Menu → Interface**. The app will even appear over the lock screen, so you can read without unlocking your tablet or phone.
 - The app supports landscape and portrait orientations; the reference pane moves to a different position when the layout changes.
 - Change the theme in **Menu → Interface**.

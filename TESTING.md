@@ -1,5 +1,59 @@
 # Testing NaIgre
 
+## Release candidate 26.10.3 — 2026-10-22
+
+- Version 26.10.3, build code 66, retains the public application ID and signing
+  certificate used by 26.10.2. Includes numbered page-jump tabs, compact Russian
+  page labels and consistent dialog action-button spacing.
+- preparePublicRelease passed: 58 JVM checks, release lint (0 errors, 13 existing
+  warnings), signed APK build, signer/public identity/version/label checks,
+  non-debuggable verification and ZIP/native-library packaging alignment checks.
+  The resolved runtime dependency versions match NOTICE. APK checksum verified.
+- Device checks were omitted at the user's request. The four new page-picker
+  interaction checks remain unexecuted; their previous compilation passed.
+- Candidate files, checksum, draft release notes and provenance are under
+  build/public-release/26.10.3/. The candidate includes uncommitted changes based
+  on f129794; commit and rebuild before tagging/publishing the release.
+
+## Page-picker tabs — 2026-10-19 (26.10.3)
+
+- Confirming a main-pane page number creates and activates a distinct tab in the
+  same PDF or image album, including for the current or an already-open page.
+  The previous session retains its location and viewport. The title is generated
+  from the requested page (Page N / стр. N), without nearby bookmark inference;
+  it stays fixed when browsing, returning to its starting page, and restoring tabs.
+- Reference page-number jumps keep the same reference session, title and origin,
+  update only its current page, and leave regular tabs alone. Main-pane jumps
+  also retain an existing document reference. Cancelled/invalid requests do not
+  change sessions. The existing physical, 1-based page numbering is retained.
+- Added four interaction checks to WikiLinkNavigationTest for spread zoom/state,
+  a nearby bookmark, title/start persistence, reference isolation, image albums,
+  repeated/same-page requests and cancellation/range validation. The existing
+  Russian resource assertion now expects стр. 42.
+- Verification: 58 JVM checks passed; debug build, lint and interaction-test
+  compilation passed (0 lint errors, 13 existing warnings). Device checks are
+  pending: ADB reported no connected tablet during this change.
+
+## Dialog action spacing — 2026-10-15 (26.10.3)
+
+- Both themes use NaigreDialogButton for standard dialog actions. Its background
+  wraps the existing button background with 10 dp top/bottom insets. Together
+  with the framework row's 4 dp padding, the visible gap is about 14 dp, matching
+  the 12 dp horizontal row padding plus the existing 2 dp background inset.
+- The 64 dp minimum button height includes both insets, preserving the existing
+  44 dp visible button and increasing its touch area. Keeping the spacing inside
+  the measured button ensures it remains part of the action row's reserved height
+  when message content scrolls. Button labels can still grow with larger text.
+- Verification: two existing tablet checks passed on Samsung SM-T860 / Android
+  12. They cover custom-color dialogs in English/Russian, both themes and font
+  scales 1/1.3, plus Russian layout choices and a forget confirmation. Native
+  previews were reviewed; Diagnostics was also checked manually with a synthetic
+  PDF and both Annotations/Close actions in the disposable verification app.
+- Debug build and lint passed (0 errors, 13 existing warnings). The first UI run
+  failed while the tablet was asleep; checks passed after waking it. The public
+  and debug reader apps were untouched. Previews are in additional test output,
+  including dialog-action-spacing-diagnostics.png for the manual PDF check.
+
 ## Search history row styling — 2026-10-14 (unreleased)
 
 - Recent searches use 40% and recently closed tabs use 60% of the column space
@@ -597,7 +651,7 @@ Use the same large and graphics-heavy PDFs that passed Phases 1–3.
 22. Test edge-tap page turning.
 23. Switch page-turn mode to **Swipe**, then **Edge taps + swipe**, and verify the setting persists after restart.
 24. Zoom in and confirm horizontal dragging pans instead of page-turning.
-25. Tap the lower-right page indicator and jump to an exact page; verify the tab name remains unchanged.
+25. Tap the top-right page indicator and choose a page; verify a new numbered tab opens and the previous tab retains its position. Repeat inside the reference pane and verify the jump stays there.
 26. Tap a note/highlight with text; verify only its text appears.
 27. Tap an annotation without text; verify no popup appears.
 28. In spread mode, enable **Skip cover** and verify page 1 stands alone, followed by `2–3`, `4–5`, etc.; disable it and verify pairing returns to `1–2`, `3–4`, etc.

@@ -308,7 +308,7 @@
   <string name="tag_item_count">%1$s · %2$s</string>
   <string name="scan_change_summary">"\nДобавлено: %1$d · обновлено: %2$d · без изменений: %3$d"</string>
   <string name="tags_with_more">%1$s · +%2$d</string>
-  <string name="tab_page">Страница %1$d</string>
+  <string name="tab_page">стр. %1$d</string>
   <string name="tab_text_with_page">%1$s · с. %2$d</string>
   <string name="take_off_table_message">Открытые вкладки этого материала и его временная выноска закроются. Сведения, цвет и история посещений останутся в библиотеке.</string>
   <string name="forget_item_message">НаИгре удалит вкладки, сведения, цвет и историю посещений этого материала. Исходные файлы не будут удалены.</string>

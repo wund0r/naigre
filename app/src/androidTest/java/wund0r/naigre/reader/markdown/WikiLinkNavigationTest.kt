@@ -143,6 +143,140 @@ class WikiLinkNavigationTest {
         directory.deleteRecursively()
     }
 
+    @Test fun pagePickerCreatesANumberedTabAndKeepsTheOriginalPdfSession() {
+        launch()
+        open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
+        awaitBook(pdf.id, 11)
+        scenario!!.onActivity { invoke(it, "setSpread", true) }
+        awaitPrimarySurface()
+        var original: ReaderTab? = null
+        var originalViewport: ReaderSurface.ViewportState? = null
+        scenario!!.onActivity {
+            original = tabs(it)[1].copy()
+            val surface = field<ReaderSurface>(it, "readerSurface")
+            setZoom(surface, 2f)
+            originalViewport = surface.captureViewportState(11)
+            val book = field<List<BookRecord>>(it, "books").single { book -> book.id == pdf.id }
+            invoke(it, "replaceBook", book.copy(pdfBookmarks = listOf(
+                BookmarkEntry(pdf.id, "Nearby bookmark", 13, source = BookmarkSource.PDF_OUTLINE),
+            )))
+            invoke(it, "rebuildBookmarkIndex")
+        }
+        choosePage("14")
+        awaitBook(pdf.id, 13)
+        awaitPrimarySurface()
+        scenario!!.onActivity {
+            assertEquals(3, tabs(it).size)
+            assertEquals(original, tabs(it)[1])
+            val tab = tabs(it).last()
+            assertEquals(TabLabelKind.PAGE, tab.labelKind)
+            assertEquals(13, tab.labelPageIndex)
+            assertEquals(13, tab.originPageIndex)
+            assertNull(tab.anchorKey)
+            assertTrue(descendants(field(it, "tabBar")).filterIsInstance<TextView>()
+                .any { view -> view.text.toString() == it.getString(R.string.tab_page, 14) })
+            assertEquals(1f, field<ReaderSurface>(it, "readerSurface").captureViewportState()!!.zoom, 0.001f)
+            invoke(it, "switchToTab", 1)
+        }
+        awaitBook(pdf.id, 11)
+        awaitPrimarySurface()
+        scenario!!.onActivity {
+            val restored = field<ReaderSurface>(it, "readerSurface").captureViewportState(11)!!
+            assertEquals(originalViewport!!.zoom, restored.zoom, 0.01f)
+            assertEquals(originalViewport!!.focusX, restored.focusX, 0.01f)
+            assertEquals(originalViewport!!.focusY, restored.focusY, 0.01f)
+            invoke(it, "switchToTab", 2)
+        }
+        awaitBook(pdf.id, 13)
+        scenario!!.onActivity { invoke(it, "moveBy", 1) }
+        awaitBook(pdf.id, 14)
+        scenario!!.onActivity {
+            assertEquals(13, tabs(it).last().labelPageIndex)
+            invoke(it, "returnTabToStart", 2)
+        }
+        awaitBook(pdf.id, 13)
+        scenario!!.recreate()
+        awaitBook(pdf.id, 13)
+        scenario!!.onActivity {
+            assertEquals(original, tabs(it)[1])
+            assertEquals(TabLabelKind.PAGE, tabs(it).last().labelKind)
+            assertEquals(13, tabs(it).last().labelPageIndex)
+            assertEquals(13, tabs(it).last().originPageIndex)
+        }
+    }
+
+    @Test fun pagePickersKeepReferenceJumpsInPlaceAndMainJumpsInTheMainPane() {
+        launch()
+        open(WikiLinkSpec("downtime.pdf#page=12", "Reference copy"), alongside = true)
+        awaitReference(pdf.id, 11)
+        var reference: ReaderTab? = null
+        var referenceBefore: ReaderTab? = null
+        scenario!!.onActivity {
+            reference = field(it, "referenceLocation")
+            referenceBefore = reference!!.copy()
+        }
+        choosePage("14", reference = true)
+        awaitReference(pdf.id, 13)
+        scenario!!.onActivity {
+            assertEquals(1, tabs(it).size)
+            assertEquals(note.id, field<String>(it, "pdfBookId"))
+            assertSame(reference, field<ReaderTab>(it, "referenceLocation"))
+            assertEquals(referenceBefore!!.copy(pageIndex = 13), reference)
+        }
+        open(WikiLinkSpec("downtime.pdf#page=12", "Primary copy"))
+        awaitBook(pdf.id, 11)
+        choosePage("16")
+        awaitBook(pdf.id, 15)
+        awaitReference(pdf.id, 13)
+        scenario!!.onActivity {
+            assertEquals(3, tabs(it).size)
+            assertEquals(TabLabelKind.PAGE, tabs(it).last().labelKind)
+            assertEquals(15, tabs(it).last().labelPageIndex)
+            assertSame(reference, field<ReaderTab>(it, "referenceLocation"))
+            assertEquals(referenceBefore!!.copy(pageIndex = 13), reference)
+        }
+    }
+
+    @Test fun albumPagePickerCreatesAFreshTabEvenForTheCurrentOrAlreadyOpenPage() {
+        launch()
+        open(WikiLinkSpec("level 3.jpg"))
+        awaitBook(maps.id, 1)
+        choosePage("2")
+        awaitBook(maps.id, 1)
+        scenario!!.onActivity {
+            assertEquals(3, tabs(it).size)
+            assertEquals(TabLabelKind.PAGE, tabs(it).last().labelKind)
+            assertEquals(1, tabs(it).last().labelPageIndex)
+        }
+        choosePage("2")
+        awaitBook(maps.id, 1)
+        scenario!!.onActivity {
+            assertEquals(4, tabs(it).size)
+            assertNotSame(tabs(it)[2], tabs(it)[3])
+        }
+        choosePage("1")
+        awaitBook(maps.id, 0)
+        scenario!!.onActivity {
+            assertEquals(5, tabs(it).size)
+            assertEquals(listOf(1, 1, 1, 0), tabs(it).drop(1).map { tab -> tab.pageIndex })
+        }
+    }
+
+    @Test fun cancelledAndInvalidPageRequestsLeaveTheSessionAlone() {
+        launch()
+        open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
+        awaitBook(pdf.id, 11)
+        var before: List<ReaderTab> = emptyList()
+        scenario!!.onActivity { before = tabs(it).map { tab -> tab.copy() } }
+        choosePage("14", confirm = false)
+        for (value in listOf("0", "21", "")) choosePage(value)
+        scenario!!.onActivity {
+            assertEquals(before, tabs(it))
+            assertEquals(1, field<Int>(it, "activeTabIndex"))
+            assertEquals(11, field<Int>(it, "currentPage"))
+        }
+    }
+
     @Test fun pdfPageLinkUsesTableMatchAndReusesItsTabAtTheCurrentPage() {
         launch()
         open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
@@ -779,6 +913,16 @@ class WikiLinkNavigationTest {
         } }
         return id
     }
+    private fun choosePage(value: String, reference: Boolean = false, confirm: Boolean = true) {
+        scenario!!.onActivity { field<View>(it, if (reference) "referencePageIndicator" else "pageIndicator").performClick() }
+        val root = awaitDialog(R.string.go)
+        instrumentation.runOnMainSync {
+            descendants(root).filterIsInstance<EditText>().single().setText(value)
+            root.findViewById<Button>(if (confirm) android.R.id.button1 else android.R.id.button2).performClick()
+        }
+        instrumentation.waitForIdleSync()
+    }
+
     private fun awaitDialog(label: Int): View {
         var root: View? = null
         await { instrumentation.runOnMainSync {

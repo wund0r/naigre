@@ -79,7 +79,7 @@ previews too. Forgetting an item clears its cached previews, not its source file
 | Hold a tab or document reference indicator | Tab/reference actions, including returning to its starting position |
 | Tap a blank document area | Hide/show reader controls; Search remains available at bottom-right |
 | Tap a Markdown heading | Cycle collapsed → descendant headings only → fully expanded; a leaf heading simply toggles |
-| Tap the page indicator | Jump directly to a page |
+| Tap the page indicator | Open the chosen page in a new numbered tab; reference jumps stay in the reference pane |
 
 Use **Menu → Reading view → Reset zoom** to reset the view.
 

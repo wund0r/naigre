@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Together with the framework row's 4dp padding, match its 12dp sides + 2dp button inset. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/naigre_button_background"
+    android:insetTop="10dp"
+    android:insetBottom="10dp" />

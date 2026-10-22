@@ -41,7 +41,7 @@ class RussianResourcesTest {
     fun formattingPreservesUserTextAndSummaryWhitespace() {
         val russian = context("ru")
         assertEquals("Каверна · с. 42", russian.getString(R.string.tab_text_with_page, "Каверна", 42))
-        assertEquals("Страница 42", russian.getString(R.string.tab_page, 42))
+        assertEquals("стр. 42", russian.getString(R.string.tab_page, 42))
         assertEquals("Начало", russian.getString(R.string.tab_start))
         assertEquals("На стол и в библиотеку добавлен материал: 100% «Cavern»",
             russian.getString(R.string.added_to_library_table, "100% «Cavern»"))

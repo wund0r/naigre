@@ -3604,19 +3604,17 @@ class MainActivity : Activity() {
         updateReferenceIndicator()
     }
 
-    private fun showPageJumpDialog() = showPageJumpDialog(currentPage) { pageIndex ->
-        jumpCurrentTab(pageIndex)
+    private fun showPageJumpDialog() {
+        val book = activeBook() ?: return
+        showPageJumpDialog(currentPage, book.pageCount) { pageIndex ->
+            openPageInNewTab(book.id, pageIndex)
+        }
     }
 
     private fun showReferencePageJumpDialog() {
         val reference = referenceLocation ?: return
         val pageCount = bookById(reference.bookId)?.pageCount ?: return
         showPageJumpDialog(reference.pageIndex, pageCount) { pageIndex -> jumpReference(pageIndex) }
-    }
-
-    private fun showPageJumpDialog(initialPage: Int, onJump: (Int) -> Unit) {
-        val pageCount = activeBook()?.pageCount ?: return
-        showPageJumpDialog(initialPage, pageCount, onJump)
     }
 
     private fun showPageJumpDialog(initialPage: Int, pageCount: Int, onJump: (Int) -> Unit) {
@@ -3846,6 +3844,18 @@ class MainActivity : Activity() {
         referenceMarkdownState.requestNavigation()
         reference.pendingDestinationY = null
         renderReference()
+    }
+
+    private fun openPageInNewTab(bookId: String, pageIndex: Int) {
+        if (!requireCatalogReady()) return
+        val book = bookById(bookId)?.takeIf { it.id in selectedBookIds } ?: return
+        val clamped = pageIndex.coerceIn(0, book.pageCount - 1)
+        capturePrimaryImageViewport()
+        // An explicit page jump is a new session, independent of bookmark/link destinations.
+        tabs += ReaderTab(bookId, clamped, "", labelKind = TabLabelKind.PAGE)
+        activeTabIndex = tabs.lastIndex
+        currentPage = clamped
+        activateCurrentTab()
     }
 
     private fun jumpCurrentTab(pageIndex: Int) {
