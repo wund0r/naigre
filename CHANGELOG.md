@@ -1,5 +1,10 @@
 # NaIgre changelog
 
+## 26.10.4
+
+- Удержание вкладки переносит её в выноску; удержание индикатора выноски с документом делает её обычной вкладкой. Двойное нажатие на имя вкладки или заголовок выноски возвращает к исходной позиции. Одиночное нажатие переключает вкладку сразу. Меню вкладок и выносок, включая «Закрыть остальные», удалены; кнопки × остаются.
+- Hold a tab to move it to the reference pane; hold a document reference indicator to make it a regular tab. Double-tap a tab name or reference title to return to its original destination. Single taps select immediately. Tab/reference menus and Close others are removed; × buttons remain.
+
 ## 26.10.3
 
 - Выбор страницы через номер справа вверху открывает новую вкладку «стр. N»; прежняя вкладка сохраняет позицию чтения. Переходы по номеру страницы в выноске остаются внутри неё.

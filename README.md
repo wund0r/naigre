@@ -76,7 +76,11 @@ previews too. Forgetting an item clears its cached previews, not its source file
 | Hold `+` | Open in the background; the action becomes `✓` |
 | Tap `✓` | Switch to that result's existing tab |
 | Tap a navigation result's reference action `◨` (Wide) / `⬒` (Tall) | Open it in the reference pane |
-| Hold a tab or document reference indicator | Tab/reference actions, including returning to its starting position |
+| Tap a tab name | Select the tab |
+| Hold a tab name | Move it to the reference pane; an existing document reference takes its tab position |
+| Hold a document reference indicator | Make it a regular tab and close the reference pane |
+| Double-tap a tab name or document reference title | Return to its original destination |
+| Tap × | Close that tab or reference; the last regular tab stays open |
 | Tap a blank document area | Hide/show reader controls; Search remains available at bottom-right |
 | Tap a Markdown heading | Cycle collapsed → descendant headings only → fully expanded; a leaf heading simply toggles |
 | Tap the page indicator | Open the chosen page in a new numbered tab; reference jumps stay in the reference pane |

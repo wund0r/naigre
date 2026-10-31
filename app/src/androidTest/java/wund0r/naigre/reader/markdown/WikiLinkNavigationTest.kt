@@ -13,12 +13,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.view.MotionEvent
 import android.view.inspector.WindowInspector
 import android.widget.Button
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.HorizontalScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -314,7 +316,113 @@ class WikiLinkNavigationTest {
         }
     }
 
-    @Test fun pageTabMovesThroughBothLongPressMenusAndKeepsItsOrigin() {
+    @Test fun singleTapSelectsImmediatelyAndDoubleTapReturnsAfterTheStripRebuilds() {
+        launch()
+        open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
+        awaitBook(pdf.id, 11)
+        scenario!!.onActivity { invoke(it, "jumpCurrentTab", 13) }
+        backToNotes()
+        var firstLabel: View? = null
+        var point: FloatArray? = null
+        var scroll = 0
+        val time = SystemClock.uptimeMillis()
+        scenario!!.onActivity {
+            firstLabel = (field<ViewGroup>(it, "tabBar").getChildAt(1) as ViewGroup).getChildAt(0)
+            scroll = field<HorizontalScrollView>(it, "bottomTabScroll").scrollX
+            point = tapHeader(firstLabel!!, time)
+            assertEquals(1, field<Int>(it, "activeTabIndex"))
+            assertEquals(13, field<Int>(it, "currentPage")) // The first UP selects synchronously.
+        }
+        instrumentation.waitForIdleSync()
+        scenario!!.onActivity {
+            val label = (field<ViewGroup>(it, "tabBar").getChildAt(1) as ViewGroup).getChildAt(0)
+            assertNotSame(firstLabel, label)
+            assertEquals(scroll, field<HorizontalScrollView>(it, "bottomTabScroll").scrollX)
+            tapHeader(label, time + 140, point)
+            assertEquals(11, tabs(it)[1].pageIndex)
+            assertEquals(2, tabs(it).size)
+        }
+        awaitBook(pdf.id, 11)
+    }
+
+    @Test fun rapidTapsOnDifferentTabTitlesNeverResetTheirDestinations() {
+        launch()
+        open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
+        awaitBook(pdf.id, 11)
+        scenario!!.onActivity { invoke(it, "jumpCurrentTab", 13) }
+        backToNotes()
+        val time = SystemClock.uptimeMillis()
+        scenario!!.onActivity {
+            val label = (field<ViewGroup>(it, "tabBar").getChildAt(1) as ViewGroup).getChildAt(0)
+            tapHeader(label, time)
+            assertEquals(1, field<Int>(it, "activeTabIndex"))
+        }
+        instrumentation.waitForIdleSync()
+        scenario!!.onActivity {
+            val label = (field<ViewGroup>(it, "tabBar").getChildAt(0) as ViewGroup).getChildAt(0)
+            tapHeader(label, time + 140)
+            assertEquals(0, field<Int>(it, "activeTabIndex"))
+            assertEquals(13, tabs(it)[1].pageIndex)
+        }
+        awaitBook(note.id, 0)
+    }
+
+    @Test fun referenceTitleDoubleTapReturnsWithoutChangingTabsAndItsPageControlStillWorks() {
+        launch()
+        open(WikiLinkSpec("downtime.pdf#page=12", "Reference"), alongside = true)
+        awaitReference(pdf.id, 11)
+        scenario!!.onActivity { invoke(it, "jumpReference", 15) }
+        awaitReference(pdf.id, 15)
+        val time = SystemClock.uptimeMillis()
+        scenario!!.onActivity {
+            val title = field<View>(it, "referenceIndicatorTitle")
+            tapHeader(title, time)
+            tapHeader(title, time + 140)
+            assertEquals(11, field<ReaderTab>(it, "referenceLocation").pageIndex)
+            assertEquals(1, tabs(it).size)
+        }
+        awaitReference(pdf.id, 11)
+        choosePage("16", reference = true)
+        awaitReference(pdf.id, 15)
+        scenario!!.onActivity {
+            assertEquals(1, tabs(it).size)
+            assertTrue(field<View>(it, "referencePageIndicator").performLongClick())
+        }
+        awaitBook(pdf.id, 15)
+        scenario!!.onActivity {
+            assertNull(field<ReaderTab?>(it, "referenceLocation"))
+            assertEquals(2, tabs(it).size)
+        }
+    }
+
+    @Test fun scrollingTheTabStripDoesNotSelectMoveOrResetAndCloseStillWorks() {
+        launch()
+        scenario!!.onActivity {
+            repeat(12) { index -> tabs(it) += ReaderTab(pdf.id, 13, "Wide tab title $index with extra text", originPageIndex = 11) }
+            invoke(it, "renderTabBar")
+        }
+        instrumentation.waitForIdleSync()
+        scenario!!.onActivity {
+            val scroll = field<HorizontalScrollView>(it, "bottomTabScroll")
+            assertTrue(scroll.canScrollHorizontally(1))
+            val time = SystemClock.uptimeMillis()
+            for ((offset, action, x) in listOf(Triple(0L, MotionEvent.ACTION_DOWN, 200f),
+                Triple(40L, MotionEvent.ACTION_MOVE, 100f), Triple(80L, MotionEvent.ACTION_UP, 50f))) {
+                val event = MotionEvent.obtain(time, time + offset, action, x, scroll.height / 2f, 0)
+                try { scroll.dispatchTouchEvent(event) } finally { event.recycle() }
+            }
+            assertEquals(0, field<Int>(it, "activeTabIndex"))
+            assertNull(field<ReaderTab?>(it, "referenceLocation"))
+            assertEquals(13, tabs(it).size)
+            assertTrue(tabs(it).drop(1).all { tab -> tab.pageIndex == 13 })
+            val close = (field<ViewGroup>(it, "tabBar").getChildAt(1) as ViewGroup).getChildAt(1)
+            close.performClick()
+            assertEquals(12, tabs(it).size)
+            assertEquals(0, field<Int>(it, "activeTabIndex"))
+        }
+    }
+
+    @Test fun pageTabMovesByHoldingItsLabelAndReferenceTitleAndKeepsItsOrigin() {
         launch()
         open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
         awaitBook(pdf.id, 11)
@@ -327,7 +435,6 @@ class WikiLinkNavigationTest {
             val strip = field<ViewGroup>(it, "tabBar")
             assertTrue(strip.getChildAt(1).performLongClick())
         }
-        clickMenuAction(R.string.move_to_reference)
         awaitReference(pdf.id, 13)
         scenario!!.onActivity {
             assertSame(moved, field<ReaderTab>(it, "referenceLocation"))
@@ -336,7 +443,6 @@ class WikiLinkNavigationTest {
             assertEquals(2f, field<ReaderSurface>(it, "referenceSurface").captureViewportState()!!.zoom, 0.001f)
             assertTrue(field<View>(it, "referenceIndicatorTitle").performLongClick())
         }
-        clickMenuAction(R.string.make_regular_tab)
         awaitBook(pdf.id, 13)
         awaitPrimarySurface()
         scenario!!.onActivity {
@@ -383,15 +489,13 @@ class WikiLinkNavigationTest {
 
     @Test fun lastTabCannotMoveWithoutAReferenceButCanSwapWithOne() {
         launch()
-        scenario!!.onActivity { invoke(it, "showTabActions", 0) }
-        assertFalse(menuContains(R.string.move_to_reference))
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        scenario!!.onActivity { invoke(it, "moveTabToReference", 0) }
-        scenario!!.onActivity { assertNull(field<ReaderTab?>(it, "referenceLocation")) }
+        scenario!!.onActivity {
+            assertFalse(field<ViewGroup>(it, "tabBar").getChildAt(0).performLongClick())
+            assertNull(field<ReaderTab?>(it, "referenceLocation"))
+        }
         open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"), alongside = true)
         awaitReference(pdf.id, 11)
-        scenario!!.onActivity { invoke(it, "showTabActions", 0) }
-        clickMenuAction(R.string.move_to_reference)
+        scenario!!.onActivity { assertTrue(field<ViewGroup>(it, "tabBar").getChildAt(0).performLongClick()) }
         awaitBook(pdf.id, 11)
         awaitReference(note.id, 0)
         scenario!!.onActivity { assertEquals(1, tabs(it).size) }
@@ -523,15 +627,16 @@ class WikiLinkNavigationTest {
         }
     }
 
-    @Test fun movingTabReplacesSearchResultsAndSearchMenuCannotPromoteThem() {
+    @Test fun movingTabReplacesSearchResultsAndSearchTitleHasNoTransferGesture() {
         launch()
         open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
         awaitBook(pdf.id, 11)
         backToNotes()
         scenario!!.onActivity { invoke(it, "showTextSearchReference", "Some") }
-        scenario!!.onActivity { assertTrue(field<View>(it, "referenceIndicatorTitle").performLongClick()) }
-        assertFalse(menuContains(R.string.make_regular_tab))
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        scenario!!.onActivity {
+            assertFalse(field<View>(it, "referenceIndicatorTitle").performLongClick())
+            assertEquals(2, tabs(it).size)
+        }
         scenario!!.onActivity { invoke(it, "moveTabToReference", 1) }
         awaitReference(pdf.id, 11)
         scenario!!.onActivity {
@@ -757,7 +862,7 @@ class WikiLinkNavigationTest {
         scenario!!.onActivity { assertEquals(note.id, field<String>(it, "searchScopeBookId")) }
     }
 
-    @Test fun paneMovesStayOutOfHistoryAndCloseOthersRecordsTheActiveSessionFirst() {
+    @Test fun paneMovesStayOutOfHistoryAndClosingATabRecordsOnlyThatSession() {
         launch()
         open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
         awaitBook(pdf.id, 11)
@@ -769,11 +874,11 @@ class WikiLinkNavigationTest {
         backToNotes()
         open(WikiLinkSpec("downtime.pdf#page=5", "Earlier"))
         awaitBook(pdf.id, 4)
-        scenario!!.onActivity { invoke(it, "closeOtherTabs", 1) }
+        scenario!!.onActivity { invoke(it, "closeTab", 2) }
         awaitBook(maps.id, 1)
         val closed = ReaderHistoryRepository(context).closedTabs(fixture.associate { it.id to it.pageCount })
-        assertEquals(listOf(pdf.id, note.id), closed.map { it.tab.bookId })
-        assertEquals(4, closed.first().tab.pageIndex)
+        assertEquals(listOf(pdf.id), closed.map { it.tab.bookId })
+        assertEquals(4, closed.single().tab.pageIndex)
     }
 
     @Test fun libraryBookPromptCanBeCancelledThenAccepted() {
@@ -913,6 +1018,17 @@ class WikiLinkNavigationTest {
         } }
         return id
     }
+    private fun tapHeader(view: View, time: Long, point: FloatArray? = null): FloatArray {
+        val location = IntArray(2).also(view::getLocationOnScreen)
+        val screenPoint = point ?: floatArrayOf(location[0] + view.width / 2f, location[1] + view.height / 2f)
+        for ((offset, action) in listOf(0L to MotionEvent.ACTION_DOWN, 40L to MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(time, time + offset, action, screenPoint[0], screenPoint[1], 0)
+            event.offsetLocation(-location[0].toFloat(), -location[1].toFloat())
+            try { view.dispatchTouchEvent(event) } finally { event.recycle() }
+        }
+        return screenPoint
+    }
+
     private fun choosePage(value: String, reference: Boolean = false, confirm: Boolean = true) {
         scenario!!.onActivity { field<View>(it, if (reference) "referencePageIndicator" else "pageIndicator").performClick() }
         val root = awaitDialog(R.string.go)
@@ -1002,39 +1118,6 @@ class WikiLinkNavigationTest {
                     field<Set<*>>(it, "referencePendingPageKeys").isEmpty()
         }
         ready
-    }
-    private fun menuContains(label: Int): Boolean {
-        var menu: ListView? = null
-        await {
-            instrumentation.runOnMainSync {
-                menu = WindowInspector.getGlobalWindowViews().flatMap { descendants(it).toList() }
-                    .filterIsInstance<ListView>().firstOrNull { it.adapter?.count?.let { count ->
-                        (0 until count).any { index -> it.adapter.getItem(index).toString() == context.getString(R.string.close_reference) ||
-                            it.adapter.getItem(index).toString().contains(" · ") }
-                    } == true }
-            }
-            menu != null
-        }
-        var contains = false
-        instrumentation.runOnMainSync { contains = (0 until menu!!.adapter.count).any {
-            menu!!.adapter.getItem(it).toString() == context.getString(label)
-        } }
-        return contains
-    }
-    private fun clickMenuAction(label: Int) {
-        var menu: ListView? = null
-        var position = -1
-        await {
-            instrumentation.runOnMainSync {
-                WindowInspector.getGlobalWindowViews().flatMap { descendants(it).toList() }.filterIsInstance<ListView>().forEach { list ->
-                    val match = (0 until (list.adapter?.count ?: 0)).firstOrNull { list.adapter.getItem(it).toString() == context.getString(label) }
-                    if (match != null) { menu = list; position = match }
-                }
-            }
-            menu != null
-        }
-        instrumentation.runOnMainSync { menu!!.performItemClick(menu!!.getChildAt(position), position, menu!!.adapter.getItemId(position)) }
-        instrumentation.waitForIdleSync()
     }
     private fun setZoom(surface: ReaderSurface, zoom: Float) {
         ReaderSurface::class.java.getDeclaredMethod("restoreViewportState", ReaderSurface.ViewportState::class.java)

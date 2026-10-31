@@ -22,7 +22,6 @@
   <string name="close_reference">Закрыть выноску</string>
   <string name="move_to_reference">Переместить в выноску</string>
   <string name="make_regular_tab">Сделать обычной вкладкой</string>
-  <string name="close_others">Закрыть остальные</string>
   <string name="reference">Выноска</string>
   <string name="all">Все</string>
   <!-- Compact search-mode labels; descriptions spell out their meaning. -->
@@ -204,7 +203,7 @@
   <string name="reading_link_label">Чтение текста ссылки…</string>
   <string name="reference_page_jump_description">Перейти к странице в выноске. Сейчас страница %1$d из %2$d</string>
   <string name="search_reference_title">Поиск · %1$s</string>
-  <string name="search_reference_description">Поиск: %1$s, %2$s. Удерживайте для действий с выноской</string>
+  <string name="search_reference_description">Поиск: %1$s, %2$s</string>
   <string name="return_tab_start">К исходной позиции вкладки · %1$s</string>
   <string name="return_reference_start">К исходной позиции выноски · %1$s</string>
   <string name="image_location">изображение %1$d</string>
@@ -324,8 +323,8 @@
   <string name="items_added_to_table">Добавлено на стол: %1$s</string>
   <string name="library_filter_description">Фильтр библиотеки: %1$s</string>
   <string name="library_tag_filter_description">Фильтр библиотеки: %1$s. Удерживайте для действий с тегом</string>
-  <string name="reference_description">%1$s. Удерживайте для действий с выноской</string>
-  <string name="reference_document_description">%1$s, страница %2$d из %3$d. Удерживайте для действий с выноской</string>
+  <string name="reference_description">%1$s</string>
+  <string name="reference_document_description">%1$s, страница %2$d из %3$d</string>
   <string name="rendering_pages">Отрисовка страницы %1$s…</string>
   <string name="cannot_list_folder">Не удалось прочитать содержимое %1$s</string>
   <string name="read_access_not_granted">Провайдер документов не предоставил доступ для чтения</string>

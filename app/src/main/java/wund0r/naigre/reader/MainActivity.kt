@@ -131,6 +131,7 @@ import wund0r.naigre.reader.theme.ReaderThemeMode
 import wund0r.naigre.reader.theme.UiPalette
 import wund0r.naigre.reader.ui.SearchHistoryView
 import wund0r.naigre.reader.ui.SearchResultRow
+import wund0r.naigre.reader.ui.ReaderHeaderGestures
 import wund0r.naigre.reader.ui.SearchHistoryItem
 import wund0r.naigre.reader.ui.ClosedTabHistoryItem
 import wund0r.naigre.reader.ui.HistoryTabAction
@@ -411,6 +412,9 @@ class MainActivity : Activity() {
     private lateinit var referencePane: FrameLayout
     private lateinit var referenceDivider: View
     private lateinit var tabBar: LinearLayout
+    private val headerGestures by lazy { ReaderHeaderGestures(this) }
+    private var keepTabScrollFor: ReaderTab? = null
+    private var tabStripGeneration = 0
     private lateinit var bottomChrome: LinearLayout
     private lateinit var bottomTabScroll: HorizontalScrollView
     private lateinit var searchButton: ImageButton
@@ -779,7 +783,11 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean =
+        headerGestures.dispatch(event) { super.dispatchTouchEvent(event) }
+
     override fun onDestroy() {
+        headerGestures.clear()
         destroying = true
         quickstartDialog?.dismiss()
         libraryDialog?.dismiss()
@@ -1273,10 +1281,6 @@ class MainActivity : Activity() {
             setTextColor(uiPalette.textPrimary)
             setPadding(dp(12), 0, dp(5), 0)
             gravity = Gravity.CENTER_VERTICAL
-            setOnLongClickListener {
-                showReferenceActions()
-                true
-            }
         }
         referencePageIndicator = TextView(this).apply {
             textSize = 15f
@@ -1287,10 +1291,6 @@ class MainActivity : Activity() {
             minHeight = 0
             minimumHeight = 0
             gravity = Gravity.CENTER_VERTICAL
-            setOnLongClickListener {
-                showReferenceActions()
-                true
-            }
         }
         val referenceCloseButton = TextView(this).apply {
             text = "×"
@@ -1328,10 +1328,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = 0
             visibility = View.GONE
-            setOnLongClickListener {
-                showReferenceActions()
-                true
-            }
             addView(
                 referenceIndicatorTitle,
                 LinearLayout.LayoutParams(
@@ -3725,6 +3721,8 @@ class MainActivity : Activity() {
     }
 
     private fun discardReadingState(tab: ReaderTab) {
+        headerGestures.forget(tab)
+        if (keepTabScrollFor === tab) keepTabScrollFor = null
         markdownReadingStates.remove(tab)
         sessionImageViewports.remove(tab)
         pdfViewports.remove(tab)
@@ -4285,6 +4283,15 @@ class MainActivity : Activity() {
     }
 
     private fun updateReferenceUi() {
+        // Opening/closing a reference changes whether the lone regular tab can swap.
+        if (::tabBar.isInitialized && tabs.size == 1) {
+            val holder = tabBar.getChildAt(0) as? ViewGroup
+            val tab = tabs.single()
+            if (holder?.tag === tab) {
+                bindTabGestures(holder, tab)
+                holder.getChildAt(0)?.let { bindTabGestures(it, tab) }
+            }
+        }
         val reference = referenceLocation
         val search = textSearchSession
         val visible = reference != null || search != null
@@ -4328,6 +4335,7 @@ class MainActivity : Activity() {
             val isMarkdown = book?.kind == LibraryItemKind.MARKDOWN
 
             referenceIndicatorTitle.text = title
+            bindReferenceGestures(reference)
             referencePageIndicator.text = if (isMarkdown) "" else "${reference.pageIndex + 1} / $pageCount"
             referencePageIndicator.visibility = if (isMarkdown) View.GONE else View.VISIBLE
             referencePageIndicator.isClickable = !isMarkdown
@@ -4344,6 +4352,9 @@ class MainActivity : Activity() {
                 if (isMarkdown) getString(R.string.reference_description, title) else
                     getString(R.string.reference_document_description, title, reference.pageIndex + 1, pageCount)
         } else if (search != null) {
+            headerGestures.unbind(referenceIndicatorTitle)
+            headerGestures.unbind(referenceIndicatorContainer)
+            headerGestures.bindHold(referencePageIndicator, null) { false }
             val resultCount = search.totalMatches
             val resultLabel = when {
                 search.error != null -> getString(R.string.failed)
@@ -4399,23 +4410,6 @@ class MainActivity : Activity() {
         activateCurrentTab()
     }
 
-    private fun closeOtherTabs(index: Int) {
-        if (index !in tabs.indices || tabs.size <= 1) return
-        capturePrimaryImageViewport()
-        val kept = tabs[index]
-        val previousActive = activeTabOrNull()
-        val removed = tabs.filter { it !== kept }.sortedBy { if (it === previousActive) 0 else 1 }
-        rememberClosedTabs(removed)
-        tabs.filter { it !== kept }.mapNotNull { it.anchorKey }.forEach(tabSearchHighlights::remove)
-        tabs.filter { it !== kept }.forEach(::discardReadingState)
-        tabs.clear()
-        tabs += kept
-        activeTabIndex = 0
-        currentPage = kept.pageIndex
-        persistSession()
-        activateCurrentTab()
-    }
-
     private fun rememberClosedTabs(closed: List<ReaderTab>) {
         readerHistoryRepository.recordClosedTabs(closed).zip(closed).forEach { (entry, tab) ->
             closedReadingStates[entry.id] = ClosedReadingState(
@@ -4464,42 +4458,47 @@ class MainActivity : Activity() {
         return true
     }
 
-    private fun showTabActions(index: Int) {
-        if (index !in tabs.indices) return
-        val tab = tabs[index]
-        val actions = mutableListOf<Pair<String, () -> Unit>>()
-        if (tabs.size > 1 || referenceLocation != null) {
-            actions += getString(R.string.move_to_reference) to { moveTabToReference(index) }
-        }
-        actions += getString(R.string.return_tab_start, pageLocationLabel(tab.bookId, tab.originPageIndex)) to {
-            returnTabToStart(index)
-        }
-        if (tabs.size > 1) {
-            actions += getString(R.string.close) to { closeTab(index) }
-            actions += getString(R.string.close_others) to { closeOtherTabs(index) }
-        }
-        if (actions.isEmpty()) return
-        AlertDialog.Builder(this)
-            .setTitle(tabLabel(tab))
-            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
-            .show()
+    private fun bindTabGestures(view: View, tab: ReaderTab) {
+        headerGestures.bind(
+            view = view,
+            session = tab,
+            onClick = {
+                val index = tabs.indexOfFirst { it === tab }
+                if (index >= 0) {
+                    keepTabScrollFor = tab
+                    switchToTab(index)
+                }
+            },
+            onHold = {
+                val index = tabs.indexOfFirst { it === tab }
+                if (index < 0 || tabs.size == 1 && referenceLocation == null) false
+                else { moveTabToReference(index); true }
+            },
+            onReturn = {
+                val index = tabs.indexOfFirst { it === tab }
+                if (index >= 0) {
+                    keepTabScrollFor = tab
+                    returnTabToStart(index)
+                }
+            },
+            holdLabel = getString(R.string.move_to_reference).takeIf { tabs.size > 1 || referenceLocation != null },
+            returnLabel = getString(R.string.return_tab_start, pageLocationLabel(tab.bookId, tab.originPageIndex)),
+        )
     }
 
-    private fun showReferenceActions() {
-        if (!hasReferencePane()) return
-        val actions = mutableListOf<Pair<String, () -> Unit>>()
-        referenceLocation?.let { reference ->
-            actions += getString(R.string.make_regular_tab) to { makeReferenceRegularTab() }
-            actions += getString(R.string.return_reference_start, pageLocationLabel(reference.bookId, reference.originPageIndex)) to {
-                returnReferenceToStart()
-            }
+    private fun bindReferenceGestures(reference: ReaderTab) {
+        val onHold = {
+            if (referenceLocation !== reference) false
+            else { makeReferenceRegularTab(); true }
         }
-        actions += getString(R.string.close_reference) to { closeReference() }
-        val title = referenceLocation?.let(::tabLabel) ?: textSearchSession?.let { getString(R.string.search_reference_title, it.query) } ?: getString(R.string.reference)
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
-            .show()
+        val onReturn = { if (referenceLocation === reference) returnReferenceToStart() }
+        val holdLabel = getString(R.string.make_regular_tab)
+        for (view in listOf(referenceIndicatorTitle, referenceIndicatorContainer)) {
+            headerGestures.bind(view, reference, {}, onHold, onReturn, holdLabel,
+                getString(R.string.return_reference_start, pageLocationLabel(reference.bookId, reference.originPageIndex)))
+        }
+        // The page counter retains its immediate page-picker click; hold still promotes the reference.
+        headerGestures.bindHold(referencePageIndicator, holdLabel, onHold)
     }
 
     private fun moveTabToReference(index: Int) {
@@ -4513,6 +4512,8 @@ class MainActivity : Activity() {
     }
 
     private fun applyPaneTransition(transition: ReaderPaneTransition) {
+        headerGestures.clear()
+        keepTabScrollFor = null
         capturePrimaryImageViewport()
         captureReferenceImageViewport()
         ++primaryOpenGeneration
@@ -4779,6 +4780,8 @@ class MainActivity : Activity() {
 
     private fun renderTabBar() {
         if (!::tabBar.isInitialized) return
+        val generation = ++tabStripGeneration
+        val savedScroll = bottomTabScroll.scrollX.takeIf { activeTabOrNull() === keepTabScrollFor }
         tabBar.removeAllViews()
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -4790,17 +4793,14 @@ class MainActivity : Activity() {
             val active = index == activeTabIndex
             val book = bookById(tab.bookId)
             val holder = LinearLayout(this).apply {
+                tag = tab
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, 0, 0, 0)
                 minimumHeight = dp(44)
                 background = controlBackground(tabBackgroundColor(book?.color, active))
                 isClickable = true
-                setOnClickListener { switchToTab(index) }
-                setOnLongClickListener {
-                    showTabActions(index)
-                    true
-                }
+                bindTabGestures(this, tab)
             }
 
             val label = TextView(this).apply {
@@ -4812,11 +4812,7 @@ class MainActivity : Activity() {
                 typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 setTextColor(if (active) uiPalette.textPrimary else uiPalette.textSecondary)
                 setPadding(dp(12), dp(7), dp(if (tabsAreClosable) 7 else 12), dp(7))
-                setOnClickListener { switchToTab(index) }
-                setOnLongClickListener {
-                    showTabActions(index)
-                    true
-                }
+                bindTabGestures(this, tab)
             }
             holder.addView(
                 label,
@@ -4855,8 +4851,10 @@ class MainActivity : Activity() {
         )
 
         bottomTabScroll.post {
+            if (generation != tabStripGeneration) return@post
             val selected = tabBar.getChildAt(activeTabIndex)
-            if (selected != null) bottomTabScroll.scrollTo(max(0, selected.left - dp(12)), 0)
+            if (savedScroll != null) bottomTabScroll.scrollTo(savedScroll, 0)
+            else if (selected != null) bottomTabScroll.scrollTo(max(0, selected.left - dp(12)), 0)
         }
         if (::textSearchResultAdapter.isInitialized && textSearchSession != null) {
             textSearchResultAdapter.notifyDataSetChanged()

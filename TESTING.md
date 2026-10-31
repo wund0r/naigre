@@ -1,5 +1,47 @@
 # Testing NaIgre
 
+## Release candidate 26.10.4 — 2026-10-31
+
+- Version 26.10.4, build code 67, includes the direct tab/reference gestures and
+  removal of the action menus and Close others. English/Russian help describes
+  immediate selection, hold-to-move/promote and double-tap-to-return.
+- preparePublicRelease passed: 58 JVM checks, release lint (0 errors, 13 existing
+  warnings), signed APK build, signer/public identity/version/label checks,
+  non-debuggable verification and ZIP/native-library packaging alignment checks.
+  The signer matches 26.10.3, and the APK checksum was verified.
+- The same gesture/navigation code passed 38 tablet checks immediately before
+  the version bump, as recorded below. Only release metadata/documentation
+  changed afterward; those interaction checks were not repeated for the bump.
+- Candidate APK, checksum, draft release notes, license materials and provenance
+  are under build/public-release/26.10.4/. The candidate includes uncommitted
+  changes based on 0b8bc06; commit and rebuild before tagging/publishing.
+
+## Tab and reference gestures — 2026-10-31 (26.10.4)
+
+- Tab selection runs on the first tap's release without waiting for double-tap
+  confirmation. A second tap on the same session returns to its original page,
+  section or PDF bookmark destination. Recognizers use session identity and
+  screen coordinates across view rebuilds; touch selection preserves the strip's
+  scroll offset, including later metadata refreshes.
+- Holding a tab moves/swaps it into the reference pane. Holding a document
+  reference title, page counter or indicator background makes it a regular tab.
+  Double-tapping the reference title returns to its origin. The page counter
+  retains its page picker, and × remains a separate close control. The last-tab
+  swap rule is retained and refreshed when references open/close. Search-result
+  titles have no transfer/return gestures; Edit and × remain available.
+- Removed both action menus and Close others. Drags, cancellation and holds
+  consume their releases; quick taps on different sessions remain selections.
+  Intervening taps on other controls also break double-tap recognition.
+  Accessibility exposes named move/promote and return-to-start actions.
+- Verification: 58 JVM checks and 38 tablet checks passed on Samsung SM-T860 /
+  Android 12, including six gesture-handler checks and the complete navigation
+  fixture. Coverage includes immediate first taps, rebuilt views, mutable/equal
+  session identities, native hold timing, scrolling/cancellation, accessibility,
+  direct moves/swaps, reference double taps, page-picker/close controls, last-tab
+  guards and retained reading state. The earlier page-picker interaction checks
+  also passed on-device. Updated English/Russian help and README describe the
+  direct gestures. Debug build and lint passed (0 errors, 13 existing warnings).
+
 ## Release candidate 26.10.3 — 2026-10-22
 
 - Version 26.10.3, build code 66, retains the public application ID and signing
@@ -32,7 +74,8 @@
   Russian resource assertion now expects стр. 42.
 - Verification: 58 JVM checks passed; debug build, lint and interaction-test
   compilation passed (0 lint errors, 13 existing warnings). Device checks are
-  pending: ADB reported no connected tablet during this change.
+  recorded above under the 2026-10-31 gesture verification; the four page-picker
+  interaction checks subsequently passed on-device.
 
 ## Dialog action spacing — 2026-10-15 (26.10.3)
 

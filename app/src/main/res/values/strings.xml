@@ -24,7 +24,6 @@
   <string name="close_reference">"Close reference"</string>
   <string name="move_to_reference">"Move to reference pane"</string>
   <string name="make_regular_tab">"Make a regular tab"</string>
-  <string name="close_others">"Close others"</string>
   <string name="reference">"Reference"</string>
   <string name="all">"All"</string>
   <string name="navigate">"Navigate"</string>
@@ -205,7 +204,7 @@
   <string name="reading_link_label">"Reading link label…"</string>
   <string name="reference_page_jump_description">"Go to reference page. Current page %1$d of %2$d"</string>
   <string name="search_reference_title">"Search · %1$s"</string>
-  <string name="search_reference_description">"Search %1$s, %2$s. Long press for reference actions"</string>
+  <string name="search_reference_description">"Search %1$s, %2$s"</string>
   <string name="return_tab_start">"Return to tab start · %1$s"</string>
   <string name="return_reference_start">"Return to reference start · %1$s"</string>
   <string name="image_location">"image %1$d"</string>
@@ -331,8 +330,8 @@
   <string name="items_added_to_table">"Added to table: %1$s"</string>
   <string name="library_filter_description">"Show %1$s library items"</string>
   <string name="library_tag_filter_description">"Show %1$s library items. Long press for tag actions"</string>
-  <string name="reference_description">"%1$s. Long press for reference actions"</string>
-  <string name="reference_document_description">"%1$s, page %2$d of %3$d. Long press for reference actions"</string>
+  <string name="reference_description">"%1$s"</string>
+  <string name="reference_document_description">"%1$s, page %2$d of %3$d"</string>
   <string name="rendering_pages">"Rendering page %1$s…"</string>
   <string name="cannot_list_folder">"Could not list %1$s"</string>
   <string name="read_access_not_granted">"The document provider did not grant read access"</string>
