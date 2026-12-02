@@ -1,5 +1,23 @@
 # NaIgre changelog
 
+## 26.12.0
+
+### Русский
+
+- Новая иконка! Книжное колесо с лупой. Без Пупы, зато есть светлая и тёмная темы.
+- Новая цветовая схема на основе палитры Catppuccin.
+- Активную вкладку теперь проще найти: её имя подчёркивается.
+- Стандартные метки разных книг теперь более контрастные, чтобы их было легче различать в библиотеке и результатах поиска.
+- Починил баг, из-за которого переключение вкладок могло не сработать с первого нажатия.
+
+### English
+
+- The new bookwheel icon has a magnifying glass at its center and follows Android’s light or dark theme.
+- NaIgre now uses Catppuccin Mocha in dark mode and Latte in light mode, with Teal as the accent in both.
+- A teal underline spans the full width of the active tab.
+- The eight preset book colors adapt to the theme so their dots are easier to distinguish in the library and search results. Custom colors keep the exact shade you chose.
+- Switching tabs is more forgiving. A tap still selects the tab if your finger drifts slightly or the tab bar refreshes before you lift your finger.
+
 ## 26.10.4
 
 - Удержание вкладки переносит её в выноску; удержание индикатора выноски с документом делает её обычной вкладкой. Двойное нажатие на имя вкладки или заголовок выноски возвращает к исходной позиции. Одиночное нажатие переключает вкладку сразу. Меню вкладок и выносок, включая «Закрыть остальные», удалены; кнопки × остаются.

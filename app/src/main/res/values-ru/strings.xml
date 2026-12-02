@@ -114,12 +114,13 @@
   <string name="page_turn_swipe">Свайпы</string>
   <string name="page_turn_both">Нажатия + свайпы</string>
   <string name="color_blue">Синий</string>
-  <string name="color_coral">Коралловый</string>
+  <string name="color_peach">Персиковый</string>
   <string name="color_green">Зелёный</string>
-  <string name="color_violet">Фиолетовый</string>
-  <string name="color_amber">Янтарный</string>
+  <string name="color_mauve">Сиреневый</string>
+  <string name="color_yellow">Жёлтый</string>
   <string name="color_teal">Бирюзовый</string>
-  <string name="color_rose">Розовый</string>
+  <string name="color_pink">Розовый</string>
+  <string name="color_red">Красный</string>
   <string name="color_olive">Оливковый</string>
   <string name="loading_library">Загрузка библиотеки…</string>
   <string name="library_ready">Библиотека готова</string>

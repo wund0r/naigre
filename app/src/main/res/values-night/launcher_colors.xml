@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="naigre_icon_background">@color/mocha_base</color>
+    <color name="naigre_icon_book">@color/mocha_text</color>
+    <color name="naigre_icon_accent">@color/mocha_teal</color>
+</resources>

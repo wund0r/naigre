@@ -38,7 +38,7 @@ data class BookRecord(
     val fileName: String = title,
     val uri: String,
     val kind: LibraryItemKind = LibraryItemKind.PDF,
-    val color: Int,
+    val color: BookColor,
     val pageCount: Int,
     val pdfBookmarks: List<BookmarkEntry>,
     val imageFiles: List<ImageFileRecord> = emptyList(),

@@ -28,3 +28,5 @@ links. When updating a dependency, review its notices along with that inventory.
 The original license texts and upstream source references remain authoritative.
 Keep corresponding-source links on the release page as described in RELEASING.md;
 retaining these notices alone is not a substitute for providing source access.
+
+The Catppuccin Mocha and Latte colors use the upstream [palette license](https://github.com/catppuccin/palette/blob/main/LICENSE), copied in `catppuccin-MIT.txt`.

@@ -66,7 +66,7 @@ class MarkdownViewportTest {
         val id = UUID.randomUUID().toString()
         book = BookRecord(
             id = id, title = "Notes", fileName = source.name, uri = Uri.fromFile(source).toString(),
-            kind = LibraryItemKind.MARKDOWN, color = Color.GREEN, pageCount = content.sections.size,
+            kind = LibraryItemKind.MARKDOWN, color = BookColor.Custom(Color.GREEN), pageCount = content.sections.size,
             pdfBookmarks = content.sections.map {
                 BookmarkEntry(id, it.title, it.index, it.path, BookmarkSource.MARKDOWN_HEADING, stableKey = it.stableKey)
             }, sourceSize = source.length(), sourceLastModified = source.lastModified(), sourceFingerprint = content.fingerprint,

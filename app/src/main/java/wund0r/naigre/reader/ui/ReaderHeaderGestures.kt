@@ -12,8 +12,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import wund0r.naigre.reader.R
 import wund0r.naigre.reader.navigation.ReaderTab
 import java.util.IdentityHashMap
+import kotlin.math.abs
 
-/** Recognizers belong to reading sessions, since selecting a tab replaces its views. */
+/** The title and its surrounding header share one recognizer for the reading session. */
 class ReaderHeaderGestures(private val context: Context) {
     private val presses = IdentityHashMap<ReaderTab, Press>()
     private var lastTarget: ReaderTab? = null
@@ -103,80 +104,64 @@ class ReaderHeaderGestures(private val context: Context) {
     private inner class Press {
         private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
         private var target: View? = null
-        private var onReturn: (() -> Unit)? = null
-        private var down = false
-        private var moved = false
         private var downX = 0f
-        private var downY = 0f
-        private var click = false
-        private var returnToStart = false
+        private var doubleTap = false
+        private var held = false
         private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapUp(e: MotionEvent): Boolean { click = !moved; return true }
-            override fun onDoubleTap(e: MotionEvent) = true
-            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
-                if (e.actionMasked == MotionEvent.ACTION_UP) returnToStart = !moved
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                doubleTap = true
                 return true
             }
             override fun onLongPress(e: MotionEvent) {
-                moved = true // A hold consumes its release even when this session cannot move.
+                held = true // A hold consumes its release even when this session cannot move.
                 target?.isPressed = false
                 target?.performLongClick()
             }
         })
 
         fun touch(view: View, event: MotionEvent, returnAction: () -> Unit): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
-                // Removing a tab view during its completed click can send a late CANCEL.
-                if (down) cancel()
+            val action = event.actionMasked
+            if (action == MotionEvent.ACTION_CANCEL || event.pointerCount > 1) {
+                if (target === view) cancel()
                 return true
             }
-            if (event.pointerCount > 1) { cancel(); return true }
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            if (action == MotionEvent.ACTION_DOWN) {
                 target = view
-                onReturn = returnAction
-                down = true
-                moved = false
-                click = false
-                returnToStart = false
+                doubleTap = false
+                held = false
                 downX = event.rawX
-                downY = event.rawY
                 view.isPressed = true
             }
-            if (!down) return true
-            if (event.actionMasked == MotionEvent.ACTION_MOVE &&
-                ((event.rawX - downX) * (event.rawX - downX) + (event.rawY - downY) * (event.rawY - downY)) > slop * slop) {
-                moved = true
-                target?.isPressed = false
+            if (target !== view) return true
+            // Leave horizontal drags to the strip. For other motion use the same
+            // padded view bounds as Android buttons, so ordinary finger drift still clicks.
+            if (abs(event.rawX - downX) > slop || event.x < -slop || event.x >= view.width + slop ||
+                event.y < -slop || event.y >= view.height + slop) {
+                cancel()
+                return true
             }
+            // Accepted drift must keep both the click and the detector's hold timer alive.
+            if (action == MotionEvent.ACTION_MOVE) return true
             val screenEvent = MotionEvent.obtain(event)
             try {
                 // Holder/label bounds and active typography can change between the two taps.
                 screenEvent.offsetLocation(event.rawX - event.x, event.rawY - event.y)
                 detector.onTouchEvent(screenEvent)
             } finally { screenEvent.recycle() }
-            if (event.actionMasked == MotionEvent.ACTION_UP) {
-                val clickedView = target
-                val returnCallback = onReturn
-                val doReturn = returnToStart && !moved
-                val doClick = click && !moved
-                down = false
+            if (action == MotionEvent.ACTION_UP) {
                 target = null
-                onReturn = null
-                clickedView?.isPressed = false
-                // Finish recognizer bookkeeping before a callback removes/rebuilds views.
-                if (doReturn) returnCallback?.invoke() else if (doClick) clickedView?.performClick()
+                view.isPressed = false
+                if (!held) {
+                    if (doubleTap) returnAction() else view.performClick()
+                }
             }
             return true
         }
 
         fun cancel() {
-            down = false
             target?.isPressed = false
             target = null
-            onReturn = null
-            click = false
-            returnToStart = false
             val time = SystemClock.uptimeMillis()
             val event = MotionEvent.obtain(time, time, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
             try { detector.onTouchEvent(event) } finally { event.recycle() }

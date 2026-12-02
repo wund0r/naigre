@@ -8,7 +8,6 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.Gravity
@@ -64,7 +63,7 @@ class SearchResultRow(
     }
 
     fun setBookColor(color: Int) {
-        colorDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+        colorDot.background = palette.bookDot(context, color)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

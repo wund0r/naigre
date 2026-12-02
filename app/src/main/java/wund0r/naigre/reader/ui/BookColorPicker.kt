@@ -65,6 +65,7 @@ class BookColorPicker(
         text = context.getString(R.string.color_hex_error)
         textSize = 12f
         setTextColor(palette.error)
+        if (!palette.isDark) setBackgroundColor(palette.background)
         visibility = GONE
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     }
@@ -162,7 +163,7 @@ class BookColorPicker(
     private fun updatePreview(color: Int) {
         swatch.background = GradientDrawable().apply {
             setColor(color)
-            setStroke(dp(1).coerceAtLeast(1), palette.divider)
+            setStroke(dp(1).coerceAtLeast(1), if (palette.isDark) palette.divider else palette.textPrimary)
         }
         tab.background = tabBackground(color)
         tab.setPadding(dp(12), 0, dp(12), 0)

@@ -1,5 +1,25 @@
 # Testing NaIgre
 
+## Release candidate 26.12.0 — 2026-12-02
+
+- Build 68 passed all 58 JVM tests and 138 connected tests on a Galaxy Tab S6
+  (SM-T860, Android 12). Debug and release lint each reported 0 errors and
+  13 existing warnings.
+- Checked Mocha and Latte in the library, search overlay, Markdown reader,
+  color dialog and rendered PDF search hits. The tests cover exact book fills,
+  dot outlines, text contrast, active-tab underlines, Markdown link styling,
+  legacy Olive, custom RGB round trips and tab gestures.
+- Imported one Markdown file through Android’s picker, then its folder. The
+  original kept Blue and the other seven received the remaining presets in
+  order. The debug install displayed both launcher icon colors in Android App
+  info. The reader kept its saved Light theme with Android in dark mode.
+- Verified the signed APK checksum, matching 26.10.4 signing certificate,
+  public package identity, native library alignment, bundled English/Russian
+  quickstarts and Catppuccin license. Inspected the packaged Android 13+
+  monochrome resources for both launcher shapes. The tablet runs Android 12.
+- Local candidate and bilingual notes are in `build/public-release/26.12.0/`.
+  Its provenance records uncommitted changes based on `4a069bd`.
+
 ## Release candidate 26.10.4 — 2026-10-31
 
 - Version 26.10.4, build code 67, includes the direct tab/reference gestures and

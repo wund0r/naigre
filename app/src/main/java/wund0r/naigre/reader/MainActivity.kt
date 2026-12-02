@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
@@ -29,6 +30,7 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.Gravity
@@ -98,6 +100,7 @@ import wund0r.naigre.reader.search.TextSearchIndexRepository
 import wund0r.naigre.reader.search.TextSearchQueryRunner
 import wund0r.naigre.reader.search.TextSearchRequest
 import wund0r.naigre.reader.search.TextSearchSnapshot
+import wund0r.naigre.reader.table.BookColor
 import wund0r.naigre.reader.table.BookRecord
 import wund0r.naigre.reader.table.BookOperationToken
 import wund0r.naigre.reader.table.BookCatalogState
@@ -116,6 +119,8 @@ import wund0r.naigre.reader.table.LibraryTagRecord
 import wund0r.naigre.reader.table.TableSelectionTransition
 import wund0r.naigre.reader.table.TableSessionController
 import wund0r.naigre.reader.ui.LibraryHeader
+import wund0r.naigre.reader.ui.bookDot
+import wund0r.naigre.reader.ui.bookDotLabel
 import wund0r.naigre.reader.ui.LibraryCardView
 import wund0r.naigre.reader.ui.LibraryPreviewLoader
 import wund0r.naigre.reader.ui.BookColorPicker
@@ -175,20 +180,7 @@ class MainActivity : Activity() {
         private const val STATE_LIBRARY_TAG = "library-tag"
         private const val IMAGE_CACHE_WIDTH_SENTINEL = 1
 
-        private val BOOK_COLORS = intArrayOf(
-            0xff79a7d3.toInt(),
-            0xffd08b73.toInt(),
-            0xff82b39a.toInt(),
-            0xffb397d6.toInt(),
-            0xffd1ad64.toInt(),
-            0xff70b4bb.toInt(),
-            0xffc383a1.toInt(),
-            0xff9aa86e.toInt(),
-        )
-        private val BOOK_COLOR_NAMES = intArrayOf(
-            R.string.color_blue, R.string.color_coral, R.string.color_green, R.string.color_violet,
-            R.string.color_amber, R.string.color_teal, R.string.color_rose, R.string.color_olive,
-        )
+
     }
 
     private data class TextSearchRowHolder(
@@ -414,7 +406,6 @@ class MainActivity : Activity() {
     private lateinit var tabBar: LinearLayout
     private val headerGestures by lazy { ReaderHeaderGestures(this) }
     private var keepTabScrollFor: ReaderTab? = null
-    private var tabStripGeneration = 0
     private lateinit var bottomChrome: LinearLayout
     private lateinit var bottomTabScroll: HorizontalScrollView
     private lateinit var searchButton: ImageButton
@@ -517,10 +508,10 @@ class MainActivity : Activity() {
             dispatchCompletion = { mainHandler.post(it) },
             listener = ::handleTextSearchCompletion,
         )
-        markdownEngine = MarkdownEngine(this)
+        markdownEngine = MarkdownEngine(this, uiPalette)
         // Markwon parsing is serialized inside MarkdownEngine. Keep maintenance parsing from
         // contending with primary/reference note opens on their interactive workers.
-        maintenanceMarkdownEngine = MarkdownEngine(this)
+        maintenanceMarkdownEngine = MarkdownEngine(this, uiPalette)
         bookmarkVisitCounts.putAll(readerSessionRepository.loadBookmarkVisits())
         pendingTabRestoreState = savedInstanceState
 
@@ -849,7 +840,7 @@ class MainActivity : Activity() {
         primaryPane = FrameLayout(this)
         readerSurface = ReaderSurface(this).apply {
             setBackgroundColor(uiPalette.background)
-            setUiColors(uiPalette.pagePlaceholder, colorWithAlpha(uiPalette.searchHighlight, 0x66))
+            setUiColors(uiPalette.pagePlaceholder, colorWithAlpha(uiPalette.accent, 0x66))
             pageTurnMode = this@MainActivity.pageTurnMode
             onAnnotationTap = { showSingleAnnotation(it) }
             onLinkTap = { link -> pdfBookId?.let { openPdfLink(it, link) } }
@@ -864,7 +855,7 @@ class MainActivity : Activity() {
             ),
         )
         primaryMarkdownSurface = MarkdownSurface(this).apply {
-            setUiColors(uiPalette.background, uiPalette.textPrimary, uiPalette.accent)
+            setUiColors(uiPalette.background, uiPalette.textPrimary, uiPalette.accentText)
             visibility = View.GONE
             onBlankTap = { toggleChrome() }
             onWikiLink = { spec, alongside -> openWikiLink(spec, alongside, primaryMarkdownSurface) }
@@ -893,7 +884,7 @@ class MainActivity : Activity() {
         referencePane = FrameLayout(this).apply { visibility = View.GONE }
         referenceSurface = ReaderSurface(this).apply {
             setBackgroundColor(uiPalette.background)
-            setUiColors(uiPalette.pagePlaceholder, colorWithAlpha(uiPalette.searchHighlight, 0x66))
+            setUiColors(uiPalette.pagePlaceholder, colorWithAlpha(uiPalette.accent, 0x66))
             pageTurnMode = this@MainActivity.pageTurnMode
             onAnnotationTap = { showSingleAnnotation(it) }
             onLinkTap = { link -> referenceLocation?.bookId?.let { openPdfLink(it, link) } }
@@ -908,7 +899,7 @@ class MainActivity : Activity() {
             ),
         )
         referenceMarkdownSurface = MarkdownSurface(this).apply {
-            setUiColors(uiPalette.background, uiPalette.textPrimary, uiPalette.accent)
+            setUiColors(uiPalette.background, uiPalette.textPrimary, uiPalette.accentText)
             visibility = View.GONE
             onBlankTap = { toggleChrome() }
             onWikiLink = { spec, alongside -> openWikiLink(spec, alongside, referenceMarkdownSurface) }
@@ -957,7 +948,7 @@ class MainActivity : Activity() {
             minHeight = 0
             minimumHeight = 0
             setPadding(dp(12), 0, dp(12), 0)
-            setTextColor(uiPalette.accent)
+            setTextColor(uiPalette.accentText)
             background = actionBackground()
             elevation = 0f
             stateListAnimator = null
@@ -1136,6 +1127,7 @@ class MainActivity : Activity() {
         tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(0, 0, dp(SEARCH_TAB_TRAILING_SPACE_DP), 0)
         }
         bottomTabScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -1171,7 +1163,7 @@ class MainActivity : Activity() {
         applyTabStripLayout()
 
         // Search overlays the trailing edge of the full-width tab scroller instead of consuming
-        // tab width. A trailing spacer lets the final tab scroll completely out from beneath it.
+        // tab width. End padding lets the final tab scroll completely out from beneath it.
         searchButton = ImageButton(this).apply {
             setImageResource(android.R.drawable.ic_menu_search)
             setColorFilter(uiPalette.textPrimary)
@@ -1477,9 +1469,10 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun circleBackground(color: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(color)
+    private fun selectedControlBackground(): Drawable = if (uiPalette.isDark) {
+        controlBackground(uiPalette.selectedFill)
+    } else {
+        outlinedControlBackground(uiPalette.selectedFill, uiPalette.accent)
     }
 
     private fun colorWithAlpha(color: Int, alpha: Int): Int =
@@ -1499,7 +1492,16 @@ class MainActivity : Activity() {
     private fun tabBackgroundColor(bookColor: Int?, active: Boolean): Int {
         val surface = if (active) uiPalette.surfaceSelected else uiPalette.surfaceRaised
         val color = bookColor ?: return surface
-        return blendColors(surface, color, if (active) 0.30f else 0.17f)
+        var tint = if (active) 0.20f else 0.17f
+        // Even the secondary label must remain readable on custom black or white tints.
+        val text = Color.luminance(uiPalette.textSecondary) + 0.05
+        while (tint >= 0.01f) {
+            val fill = blendColors(surface, color, tint)
+            val bg = Color.luminance(fill) + 0.05
+            if (maxOf(bg, text) / minOf(bg, text) >= 4.5) return fill
+            tint *= 0.5f
+        }
+        return surface
     }
 
     private fun resolvedReaderLayout(mode: ReaderLayoutMode = readerLayoutMode): ReaderLayoutMode {
@@ -1845,12 +1847,10 @@ class MainActivity : Activity() {
         val changes = mutableListOf<FolderBookChange>()
         var unchanged = 0
 
-        fun takeBookColor(): Int {
-            BOOK_COLORS.firstOrNull { it !in usedColors }?.let { color ->
-                usedColors += color
-                return color
-            }
-            return BOOK_COLORS[colorCursor++.mod(BOOK_COLORS.size)]
+        fun takeBookColor(): BookColor.Preset {
+            val color = BookColor.Preset.nextForImport(usedColors, colorCursor)
+            if (!usedColors.add(color)) colorCursor++
+            return color
         }
 
         for (pdfDocument in pdfDocuments) {
@@ -1984,7 +1984,7 @@ class MainActivity : Activity() {
     private fun prepareMarkdownBookChange(
         existing: BookRecord?,
         markdownDocument: FolderDocument,
-        newBookColor: () -> Int,
+        newBookColor: () -> BookColor.Preset,
     ): FolderBookChange? {
         val hydrated = existing
         val bookId = existing?.id ?: UUID.randomUUID().toString()
@@ -2053,7 +2053,7 @@ class MainActivity : Activity() {
         existing: BookRecord?,
         pdfDocument: FolderDocument,
         tocDocument: FolderDocument?,
-        newBookColor: () -> Int,
+        newBookColor: () -> BookColor.Preset,
         failures: MutableList<String>,
     ): FolderBookChange? {
         val existingHydrated = existing
@@ -2189,7 +2189,7 @@ class MainActivity : Activity() {
     private fun prepareImageAlbumChange(
         existing: BookRecord?,
         documents: List<FolderDocument>,
-        newBookColor: () -> Int,
+        newBookColor: () -> BookColor.Preset,
     ): FolderBookChange? {
         require(documents.isNotEmpty()) { getString(R.string.empty_image_album) }
         val first = documents.first()
@@ -3933,9 +3933,7 @@ class MainActivity : Activity() {
                                 val imageName = destination.imageUri?.let { uri -> book.imageFiles.firstOrNull { it.uri == uri }?.fileName }
                                 val label = (listOfNotNull(book.title, book.sourceRelativePath?.takeIf { it.isNotBlank() }, imageName, folder) + tags)
                                     .distinct().joinToString(" · ")
-                                SpannableString("● $label").apply {
-                                    setSpan(ForegroundColorSpan(book.color), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                                }
+                                uiPalette.bookDotLabel(this, label, uiPalette.bookColor(book))
                             }.toTypedArray<CharSequence>()
                             AlertDialog.Builder(this).setTitle(R.string.wiki_link_choose_target)
                                 .setItems(labels) { _, index -> if (current()) choose(result.destinations[index]) }
@@ -4285,12 +4283,8 @@ class MainActivity : Activity() {
     private fun updateReferenceUi() {
         // Opening/closing a reference changes whether the lone regular tab can swap.
         if (::tabBar.isInitialized && tabs.size == 1) {
-            val holder = tabBar.getChildAt(0) as? ViewGroup
-            val tab = tabs.single()
-            if (holder?.tag === tab) {
-                bindTabGestures(holder, tab)
-                holder.getChildAt(0)?.let { bindTabGestures(it, tab) }
-            }
+            val header = tabBar.getChildAt(0) as? TabHeaderView
+            if (header != null && header.tab === tabs.single()) header.bindGestures()
         }
         val reference = referenceLocation
         val search = textSearchSession
@@ -4346,7 +4340,7 @@ class MainActivity : Activity() {
                 if (isMarkdown) null else View.OnClickListener { showReferencePageJumpDialog() },
             )
             referenceIndicatorContainer.background = chromeButtonBackground(
-                tabBackgroundColor(book?.color, active = true),
+                tabBackgroundColor(book?.let(uiPalette::bookColor), active = true),
             )
             referenceIndicatorContainer.contentDescription =
                 if (isMarkdown) getString(R.string.reference_description, title) else
@@ -4369,7 +4363,7 @@ class MainActivity : Activity() {
             referencePageIndicator.contentDescription = null
             referencePageIndicator.setOnClickListener(null)
             referenceIndicatorContainer.background = chromeButtonBackground(
-                tabBackgroundColor(search.scopeBookId?.let(::bookById)?.color, active = true),
+                tabBackgroundColor(search.scopeBookId?.let(::bookById)?.let(uiPalette::bookColor), active = true),
             )
             referenceIndicatorContainer.contentDescription =
                 getString(R.string.search_reference_description, search.query, resultLabel)
@@ -4671,14 +4665,7 @@ class MainActivity : Activity() {
             val label: CharSequence = if (book == null) {
                 getString(R.string.all)
             } else {
-                SpannableString("●  ${book.title}").apply {
-                    setSpan(
-                        ForegroundColorSpan(book.color),
-                        0,
-                        1,
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                    )
-                }
+                uiPalette.bookDotLabel(this, book.title, uiPalette.bookColor(book))
             }
             row.addView(
                 Button(this).apply {
@@ -4778,83 +4765,97 @@ class MainActivity : Activity() {
             .apply()
     }
 
-    private fun renderTabBar() {
-        if (!::tabBar.isInitialized) return
-        val generation = ++tabStripGeneration
-        val savedScroll = bottomTabScroll.scrollX.takeIf { activeTabOrNull() === keepTabScrollFor }
-        tabBar.removeAllViews()
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
-        val tabsAreClosable = tabs.size > 1
-        tabBar.orientation = LinearLayout.HORIZONTAL
-        tabBar.gravity = Gravity.CENTER_VERTICAL
+    private inner class TabHeaderView(val tab: ReaderTab) : LinearLayout(this@MainActivity) {
+        private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-        tabs.forEachIndexed { index, tab ->
-            val active = index == activeTabIndex
-            val book = bookById(tab.bookId)
-            val holder = LinearLayout(this).apply {
-                tag = tab
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 0, 0, 0)
-                minimumHeight = dp(44)
-                background = controlBackground(tabBackgroundColor(book?.color, active))
-                isClickable = true
-                bindTabGestures(this, tab)
-            }
-
-            val label = TextView(this).apply {
-                text = tabLabel(tab)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                maxWidth = dp(260)
-                textSize = 14f
-                typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                setTextColor(if (active) uiPalette.textPrimary else uiPalette.textSecondary)
-                setPadding(dp(12), dp(7), dp(if (tabsAreClosable) 7 else 12), dp(7))
-                bindTabGestures(this, tab)
-            }
-            holder.addView(
-                label,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-
-            if (tabsAreClosable) {
-                holder.addView(TextView(this).apply {
-                    text = "×"
-                    textSize = 18f
-                    gravity = Gravity.CENTER
-                    setTextColor(uiPalette.textSecondary)
-                    contentDescription = getString(R.string.close_tab_description, tabLabel(tab))
-                    setPadding(dp(5), dp(4), dp(8), dp(4))
-                    setOnClickListener { closeTab(index) }
-                })
-            }
-
-            tabBar.addView(
-                holder,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply {
-                    rightMargin = dp(6)
-                },
-            )
+        private val titleView = TextView(context).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = dp(260)
+            textSize = 14f
+        }
+        private val closeButton = TextView(context).apply {
+            text = "×"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(uiPalette.textSecondary)
+            setPadding(dp(5), dp(4), dp(8), dp(4))
+            setOnClickListener { closeTab(tabs.indexOfFirst { it === tab }) }
         }
 
-        tabBar.addView(
-            View(this),
-            LinearLayout.LayoutParams(dp(SEARCH_TAB_TRAILING_SPACE_DP), 1),
-        )
+        init {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(44)
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                rightMargin = dp(6)
+            }
+            addView(titleView)
+            addView(closeButton)
+            foregroundGravity = Gravity.BOTTOM or Gravity.FILL_HORIZONTAL
+        }
 
-        bottomTabScroll.post {
-            if (generation != tabStripGeneration) return@post
-            val selected = tabBar.getChildAt(activeTabIndex)
-            if (savedScroll != null) bottomTabScroll.scrollTo(savedScroll, 0)
-            else if (selected != null) bottomTabScroll.scrollTo(max(0, selected.left - dp(12)), 0)
+        fun bindGestures() {
+            bindTabGestures(this, tab)
+            bindTabGestures(titleView, tab)
+        }
+
+        fun update(active: Boolean, closable: Boolean) {
+            isSelected = active
+            background = controlBackground(tabBackgroundColor(bookById(tab.bookId)?.let(uiPalette::bookColor), active))
+            if (active && foreground == null) {
+                val line = GradientDrawable().apply {
+                    setColor(uiPalette.accent)
+                    setSize(-1, dp(3))
+                }
+                foreground = if (uiPalette.isDark) line else {
+                    val backing = GradientDrawable().apply {
+                        setColor(uiPalette.background)
+                        setSize(-1, dp(3) + dp(1))
+                    }
+                    LayerDrawable(arrayOf(backing, line)).apply {
+                        setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+                    }
+                }
+            } else if (!active) {
+                foreground = null
+            }
+            val title = tabLabel(tab)
+            titleView.text = title
+            titleView.typeface = if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            titleView.setTextColor(if (active) uiPalette.textPrimary else uiPalette.textSecondary)
+            titleView.setPadding(dp(12), dp(7), dp(if (closable) 7 else 12), dp(7))
+            closeButton.visibility = if (closable) View.VISIBLE else View.GONE
+            closeButton.contentDescription = getString(R.string.close_tab_description, title)
+            bindGestures()
+        }
+    }
+
+    private fun renderTabBar() {
+        if (!::tabBar.isInitialized) return
+        if (activeTabOrNull() !== keepTabScrollFor) keepTabScrollFor = null
+        // ReaderTab is mutable and two distinct sessions may have equal values.
+        // Keep each surviving header attached so a refresh between DOWN and UP preserves its touch target.
+        val previous = IdentityHashMap<ReaderTab, TabHeaderView>()
+        for (index in 0 until tabBar.childCount) {
+            val header = tabBar.getChildAt(index) as TabHeaderView
+            previous[header.tab] = header
+        }
+        val headers = tabs.map { previous.remove(it) ?: TabHeaderView(it) }
+        previous.values.forEach(tabBar::removeView)
+        headers.forEachIndexed { index, header ->
+            if (tabBar.getChildAt(index) !== header) {
+                if (header.parent === tabBar) tabBar.removeView(header)
+                tabBar.addView(header, index)
+            }
+            val active = index == activeTabIndex
+            val reveal = active && !header.isSelected && keepTabScrollFor !== header.tab
+            header.update(active, tabs.size > 1)
+            if (reveal) afterReaderLayout {
+                if (header.parent === tabBar && header.isSelected && keepTabScrollFor !== header.tab) {
+                    bottomTabScroll.scrollTo(max(0, header.left - (12 * resources.displayMetrics.density).toInt()), 0)
+                }
+            }
         }
         if (::textSearchResultAdapter.isInitialized && textSearchSession != null) {
             textSearchResultAdapter.notifyDataSetChanged()
@@ -4903,7 +4904,7 @@ class MainActivity : Activity() {
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(uiPalette.searchMatch)
+            setTextColor(uiPalette.accentText)
             setPadding(dp(9), dp(5), dp(9), dp(5))
             background = controlSurfaceBackground(uiPalette.surfaceSelected)
             contentDescription = getString(R.string.smartcase_on_description)
@@ -5004,7 +5005,7 @@ class MainActivity : Activity() {
             minHeight = 0
             minimumHeight = 0
             setPadding(dp(12), 0, dp(12), 0)
-            setTextColor(uiPalette.accent)
+            setTextColor(uiPalette.accentText)
             background = actionBackground()
             elevation = 0f
             stateListAnimator = null
@@ -5049,7 +5050,7 @@ class MainActivity : Activity() {
                 .map { entry -> ClosedTabHistoryItem(entry, tabLabel(entry.tab),
                     getString(R.string.history_detail, bookById(entry.tab.bookId)?.title.orEmpty(),
                         pageLocationLabel(entry.tab.bookId, entry.tab.pageIndex)),
-                    bookById(entry.tab.bookId)?.color ?: uiPalette.textPrimary) }
+                    bookById(entry.tab.bookId)?.let(uiPalette::bookColor) ?: uiPalette.textPrimary) }
             history.showEntries(searches, closed, if (resolvedReaderLayout() == ReaderLayoutMode.WIDE) "◨" else "⬒")
             history.visibility = if (input.text.isBlank()) View.VISIBLE else View.GONE
         }
@@ -5191,12 +5192,12 @@ class MainActivity : Activity() {
                 getString(R.string.search_text_hint)
             }
             bookmarkMode.background = if (mode == SearchMode.BOOKMARKS) {
-                chromeButtonBackground(uiPalette.accent)
+                InsetDrawable(selectedControlBackground(), 0, dp(2), 0, dp(2))
             } else {
                 chromeOutlinedButtonBackground(uiPalette.surfaceRaised, uiPalette.accent)
             }
             textMode.background = if (mode == SearchMode.TEXT) {
-                chromeButtonBackground(uiPalette.accent)
+                InsetDrawable(selectedControlBackground(), 0, dp(2), 0, dp(2))
             } else {
                 chromeOutlinedButtonBackground(uiPalette.surfaceRaised, uiPalette.accent)
             }
@@ -5326,7 +5327,7 @@ class MainActivity : Activity() {
 
             val book = bookById(item.bookId)
             row.stripe(position)
-            row.setBookColor(book?.color ?: uiPalette.textMuted)
+            row.setBookColor(book?.let(uiPalette::bookColor) ?: uiPalette.textMuted)
             row.title.text = item.title
             row.detail.text = when {
                 book == null -> getString(R.string.missing_library_item)
@@ -5704,7 +5705,7 @@ class MainActivity : Activity() {
             row.setBackgroundColor(
                 if ((position + 1) % 2 == 0) uiPalette.surfaceRaised else uiPalette.surface,
             )
-            holder.colorDot.background = circleBackground(book?.color ?: uiPalette.textMuted)
+            holder.colorDot.background = uiPalette.bookDot(this@MainActivity, book?.let(uiPalette::bookColor) ?: uiPalette.textMuted)
             holder.title.text = context?.title ?: if (markdown) getString(R.string.tab_start) else getString(R.string.tab_page, item.pageIndex + 1)
             holder.detail.text = if (markdown) {
                 getString(R.string.note_section_detail, bookAndContext)
@@ -5808,8 +5809,12 @@ class MainActivity : Activity() {
                 range.last + 1,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
+            if (!uiPalette.isDark) {
+                styled.setSpan(BackgroundColorSpan(uiPalette.searchHighlight), range.first, range.last + 1,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             styled.setSpan(
-                ForegroundColorSpan(uiPalette.searchMatch),
+                ForegroundColorSpan(uiPalette.accentText),
                 range.first,
                 range.last + 1,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
@@ -5980,7 +5985,7 @@ class MainActivity : Activity() {
             highlightTerms = highlight?.terms.orEmpty(),
             caseSensitive = highlight?.caseSensitive ?: false,
             highlightColor = colorWithAlpha(uiPalette.searchHighlight, 0xcc),
-            highlightTextColor = uiPalette.textPrimary,
+            highlightTextColor = uiPalette.onSearchHighlight,
         )
         persistSession()
         val section = document.content.sections[currentPage]
@@ -6027,7 +6032,7 @@ class MainActivity : Activity() {
                             sectionIndex = reference.pageIndex,
                             state = referenceMarkdownState,
                             highlightColor = colorWithAlpha(uiPalette.searchHighlight, 0xcc),
-                            highlightTextColor = uiPalette.textPrimary,
+                            highlightTextColor = uiPalette.onSearchHighlight,
                         )
                         updatePageIndicator()
                         setStatus("${book.title} · ${tabLabel(reference)}")
@@ -6531,9 +6536,9 @@ class MainActivity : Activity() {
         // Only the controls change; both bitmap and Markdown documents stay in place.
     }
 
-    private fun nextBookColor(): Int {
+    private fun nextBookColor(): BookColor.Preset {
         val used = books.mapTo(HashSet()) { it.color }
-        return BOOK_COLORS.firstOrNull { it !in used } ?: BOOK_COLORS[books.size % BOOK_COLORS.size]
+        return BookColor.Preset.nextForImport(used, books.size)
     }
 
     private fun replaceBook(updated: BookRecord): Boolean {
@@ -7071,7 +7076,7 @@ class MainActivity : Activity() {
             setSingleLine(false)
             ellipsize = null
             setTextColor(uiPalette.onAccent)
-            background = controlBackground(uiPalette.accent)
+            background = selectedControlBackground()
             setPadding(dp(20), dp(12), dp(20), dp(12))
             visibility = if (books.isEmpty()) View.VISIBLE else View.GONE
             setOnClickListener { showQuickstart() }
@@ -7791,28 +7796,25 @@ class MainActivity : Activity() {
 
     private fun showBookColorDialog(bookId: String) {
         val book = bookById(bookId) ?: return
-        val preset = BOOK_COLORS.indexOf(book.color)
-        val customLabel = if (preset < 0) getString(R.string.custom_color_value, RgbColor.format(book.color))
+        val preset = book.color as? BookColor.Preset
+        val presets = if (preset == BookColor.Preset.OLIVE) BookColor.Preset.available + preset else BookColor.Preset.available
+        val customLabel = if (preset == null) getString(R.string.custom_color_value, RgbColor.format(book.color.catalogRgb))
             else getString(R.string.custom_color)
-        fun label(name: String, color: Int) = SpannableString("●  $name").apply {
-            setSpan(ForegroundColorSpan(color), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        val choices = BOOK_COLOR_NAMES.mapIndexed { index, nameRes ->
-            label(getString(nameRes), BOOK_COLORS[index])
-        } + label(customLabel, book.color)
+        val choices = presets.map { uiPalette.bookDotLabel(this, getString(it.labelRes), uiPalette.bookColor(it)) } +
+            uiPalette.bookDotLabel(this, customLabel, uiPalette.bookColor(book))
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.color_for_item, book.title))
-            .setSingleChoiceItems(choices.toTypedArray(), if (preset < 0) BOOK_COLORS.size else preset) { dialog, which ->
+            .setSingleChoiceItems(choices.toTypedArray(), if (preset == null) presets.size else presets.indexOf(preset)) { dialog, which ->
                 dialog.dismiss()
-                if (which == BOOK_COLORS.size) showCustomBookColorDialog(bookId)
-                else setBookColor(bookId, BOOK_COLORS[which])
+                if (which == presets.size) showCustomBookColorDialog(bookId)
+                else setBookColor(bookId, presets[which])
             }
             .show()
     }
 
     private fun showCustomBookColorDialog(bookId: String) {
         val book = bookById(bookId) ?: return
-        val picker = BookColorPicker(this, book.color, book.title, uiPalette) { color ->
+        val picker = BookColorPicker(this, uiPalette.bookColor(book), book.title, uiPalette) { color ->
             controlBackground(tabBackgroundColor(color, active = true))
         }
         val dialog = AlertDialog.Builder(this)
@@ -7827,18 +7829,17 @@ class MainActivity : Activity() {
             picker.onValidityChanged = { apply.isEnabled = it }
             apply.setOnClickListener {
                 val color = picker.color ?: return@setOnClickListener
-                setBookColor(bookId, color)
+                setBookColor(bookId, BookColor.Custom(color))
                 dialog.dismiss()
             }
         }
         dialog.show()
     }
 
-    private fun setBookColor(bookId: String, color: Int) {
+    private fun setBookColor(bookId: String, color: BookColor) {
         val current = bookById(bookId) ?: return
-        val opaque = color or 0xff000000.toInt()
-        if (current.color == opaque) return
-        replaceBook(current.copy(color = opaque))
+        if (current.color == color) return
+        replaceBook(current.copy(color = color))
         persistBooks()
         renderTabBar()
         updateReferenceUi()

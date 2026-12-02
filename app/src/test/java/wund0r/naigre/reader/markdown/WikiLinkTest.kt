@@ -11,6 +11,7 @@ import org.commonmark.node.Text
 import org.commonmark.parser.Parser
 import org.junit.Assert.*
 import org.junit.Test
+import wund0r.naigre.reader.table.BookColor
 import wund0r.naigre.reader.table.BookRecord
 import wund0r.naigre.reader.table.ImageFileRecord
 import wund0r.naigre.reader.table.LibraryItemKind
@@ -31,7 +32,7 @@ class WikiLinkTest {
     }
 
     private fun book(id: String, name: String = "downtime.pdf", path: String? = null) = BookRecord(
-        id = id, title = name, fileName = name, uri = "content://$id", color = 0,
+        id = id, title = name, fileName = name, uri = "content://$id", color = BookColor.Custom(0),
         pageCount = 20, pdfBookmarks = emptyList(), sourceRelativePath = path,
     )
 

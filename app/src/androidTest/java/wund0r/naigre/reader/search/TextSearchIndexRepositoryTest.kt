@@ -24,6 +24,7 @@ import wund0r.naigre.reader.pdf.PdfOutlineEntry
 import wund0r.naigre.reader.pdf.PdfRect
 import wund0r.naigre.reader.pdf.MuPdfDocument
 import wund0r.naigre.reader.pdf.RenderedPdfPage
+import wund0r.naigre.reader.table.BookColor
 import wund0r.naigre.reader.table.BookRecord
 import wund0r.naigre.reader.table.LibraryItemKind
 import wund0r.naigre.reader.table.sourceRevisionKey
@@ -343,7 +344,7 @@ class TextSearchIndexRepositoryTest {
         fileName = "$id.pdf",
         uri = "content://test/$id",
         kind = LibraryItemKind.PDF,
-        color = 0,
+        color = BookColor.Custom(0),
         pageCount = pageCount,
         pdfBookmarks = emptyList(),
         sourceRevisionToken = "test-revision",

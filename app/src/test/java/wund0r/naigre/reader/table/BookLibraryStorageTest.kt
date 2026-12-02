@@ -133,7 +133,7 @@ class BookLibraryStorageTest {
             id = "book",
             title = title,
             uri = "content://book",
-            color = 0x112233,
+            color = BookColor.Custom(0x112233),
             pageCount = 10,
             pdfBookmarks = emptyList(),
         )

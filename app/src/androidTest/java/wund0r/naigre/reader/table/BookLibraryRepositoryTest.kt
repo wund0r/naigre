@@ -110,11 +110,37 @@ class BookLibraryRepositoryTest {
         assertEquals(0, (repository.readCatalog() as BookCatalogState.Loaded).library.books.single().markdownContentVersion)
     }
 
+    @Test
+    fun legacyAndCustomColorsThatShareRgbKeepTheirIdentityThroughSaveAndReload() {
+        val rgb = BookColor.Preset.BLUE.catalogRgb
+        val books = listOf(
+            book("legacy").copy(color = BookColor.Custom(rgb)),
+            book("custom").copy(color = BookColor.Custom(rgb)),
+            book("named").copy(color = BookColor.Preset.TEAL),
+            book("other").copy(color = BookColor.Custom(0xff123abc.toInt())),
+            book("legacy olive").copy(color = BookColor.Preset.OLIVE),
+            book("red").copy(color = BookColor.Preset.RED),
+            book("legacy custom red").copy(color = BookColor.Custom(BookColor.Preset.RED.catalogRgb)),
+        )
+        repository.saveCatalog(BookLibraryState(books, linkedSetOf(), emptyList(), emptyList()))
+        val json = JSONObject(catalog.readText())
+        val items = json.getJSONArray("books")
+        items.getJSONObject(0).remove("colorPreset")
+        for (i in listOf(3, 4, 6)) items.getJSONObject(i).remove("colorPreset")
+        catalog.writeText(json.toString())
+
+        val loaded = (repository.readCatalog() as BookCatalogState.Loaded).library
+        val expected = listOf(BookColor.Preset.BLUE) + books.drop(1).map { it.color }
+        assertEquals(expected, loaded.books.map { it.color })
+        repository.saveCatalog(loaded)
+        assertEquals(expected, (repository.readCatalog() as BookCatalogState.Loaded).library.books.map { it.color })
+    }
+
     private fun book(id: String) = BookRecord(
         id = id,
         title = id,
         uri = "content://$id",
-        color = 0x112233,
+        color = BookColor.Custom(0x112233),
         pageCount = 10,
         pdfBookmarks = emptyList(),
     )

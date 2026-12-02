@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewConfiguration
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.MotionEvent
@@ -86,7 +87,7 @@ class WikiLinkNavigationTest {
             val id = UUID.randomUUID().toString()
             return BookRecord(
                 id = id, title = name, fileName = source.name, uri = Uri.fromFile(source).toString(),
-                kind = kind, color = Color.GREEN, pageCount = content?.sections?.size ?: 20,
+                kind = kind, color = BookColor.Custom(Color.GREEN), pageCount = content?.sections?.size ?: 20,
                 pdfBookmarks = content?.sections?.map { BookmarkEntry(id, it.title, it.index, it.path, BookmarkSource.MARKDOWN_HEADING, stableKey = it.stableKey) }.orEmpty(),
                 sourceSize = source.length(), sourceLastModified = source.lastModified(),
                 sourceFingerprint = content?.fingerprint, sourceRelativePath = name,
@@ -103,7 +104,7 @@ class WikiLinkNavigationTest {
             bitmap.recycle()
             val id = UUID.randomUUID().toString()
             return BookRecord(id, name, name, Uri.fromFile(folder).toString(), LibraryItemKind.IMAGE_COLLECTION,
-                Color.BLUE, images.size, images.mapIndexed { index, image ->
+                BookColor.Custom(Color.BLUE), images.size, images.mapIndexed { index, image ->
                     BookmarkEntry(id, image.fileName, index, source = BookmarkSource.IMAGE_FILE, stableKey = "image:${image.uri}")
                 }, imageFiles = images, sourceRelativePath = name)
         }
@@ -316,7 +317,7 @@ class WikiLinkNavigationTest {
         }
     }
 
-    @Test fun singleTapSelectsImmediatelyAndDoubleTapReturnsAfterTheStripRebuilds() {
+    @Test fun singleTapSelectsImmediatelyAndDoubleTapReturnsAfterTheStripRefreshes() {
         launch()
         open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
         awaitBook(pdf.id, 11)
@@ -336,13 +337,51 @@ class WikiLinkNavigationTest {
         instrumentation.waitForIdleSync()
         scenario!!.onActivity {
             val label = (field<ViewGroup>(it, "tabBar").getChildAt(1) as ViewGroup).getChildAt(0)
-            assertNotSame(firstLabel, label)
+            assertSame(firstLabel, label)
             assertEquals(scroll, field<HorizontalScrollView>(it, "bottomTabScroll").scrollX)
             tapHeader(label, time + 140, point)
             assertEquals(11, tabs(it)[1].pageIndex)
             assertEquals(2, tabs(it).size)
         }
         awaitBook(pdf.id, 11)
+    }
+
+    @Test fun tabPressSurvivesRefreshAndFingerDriftThroughTheWindow() {
+        launch()
+        open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
+        awaitBook(pdf.id, 11)
+        scenario!!.onActivity { invoke(it, "jumpCurrentTab", 13) }
+        // On the diagonal each axis is below scroll slop, but the total distance exceeds it.
+        for ((dx, dy) in listOf(0f to 0f, 0f to 1.5f, 0.8f to 0.8f)) {
+            scenario!!.onActivity {
+                tapHeader(field<ViewGroup>(it, "tabBar").getChildAt(0), SystemClock.uptimeMillis())
+            }
+            awaitBook(note.id, 0)
+            instrumentation.waitForIdleSync()
+            scenario!!.onActivity { activity ->
+                val slop = ViewConfiguration.get(activity).scaledTouchSlop
+                pressTabDuringRefresh(activity, 1, dx * slop, dy * slop) {
+                    invoke(activity, "renderTabBar")
+                }
+                assertEquals("Tab tap with drift ($dx, $dy)", 1, field<Int>(activity, "activeTabIndex"))
+            }
+            awaitBook(pdf.id, 13)
+        }
+    }
+
+    @Test fun replacingAPressedSessionCancelsItsTapEvenWhenTheNewTabHasTheSameValues() {
+        launch()
+        open(WikiLinkSpec("downtime.pdf#page=12", "Pazuzu"))
+        awaitBook(pdf.id, 11)
+        backToNotes()
+        scenario!!.onActivity { activity ->
+            pressTabDuringRefresh(activity, 1) {
+                val sessions = tabs(activity)
+                sessions[1] = sessions[1].copy()
+                invoke(activity, "renderTabBar")
+            }
+            assertEquals(0, field<Int>(activity, "activeTabIndex"))
+        }
     }
 
     @Test fun rapidTapsOnDifferentTabTitlesNeverResetTheirDestinations() {
@@ -406,11 +445,15 @@ class WikiLinkNavigationTest {
             val scroll = field<HorizontalScrollView>(it, "bottomTabScroll")
             assertTrue(scroll.canScrollHorizontally(1))
             val time = SystemClock.uptimeMillis()
-            for ((offset, action, x) in listOf(Triple(0L, MotionEvent.ACTION_DOWN, 200f),
-                Triple(40L, MotionEvent.ACTION_MOVE, 100f), Triple(80L, MotionEvent.ACTION_UP, 50f))) {
-                val event = MotionEvent.obtain(time, time + offset, action, x, scroll.height / 2f, 0)
+            val inactive = field<ViewGroup>(it, "tabBar").getChildAt(1)
+            val startX = inactive.left + inactive.width / 2f - scroll.scrollX
+            for ((offset, action, dx) in listOf(Triple(0L, MotionEvent.ACTION_DOWN, 0f),
+                Triple(40L, MotionEvent.ACTION_MOVE, 60f), Triple(80L, MotionEvent.ACTION_MOVE, 120f),
+                Triple(100L, MotionEvent.ACTION_UP, 120f))) {
+                val event = MotionEvent.obtain(time, time + offset, action, startX - dx, scroll.height / 2f, 0)
                 try { scroll.dispatchTouchEvent(event) } finally { event.recycle() }
             }
+            assertTrue(scroll.scrollX > 0)
             assertEquals(0, field<Int>(it, "activeTabIndex"))
             assertNull(field<ReaderTab?>(it, "referenceLocation"))
             assertEquals(13, tabs(it).size)
@@ -1027,6 +1070,23 @@ class WikiLinkNavigationTest {
             try { view.dispatchTouchEvent(event) } finally { event.recycle() }
         }
         return screenPoint
+    }
+
+    private fun pressTabDuringRefresh(activity: MainActivity, index: Int, dx: Float = 0f, dy: Float = 0f, refresh: () -> Unit) {
+        val header = field<ViewGroup>(activity, "tabBar").getChildAt(index) as ViewGroup
+        val label = header.getChildAt(0)
+        val point = IntArray(2).also(label::getLocationInWindow)
+        val x = point[0] + label.width / 2f
+        val y = point[1] + label.height / 2f
+        val time = SystemClock.uptimeMillis()
+        fun touch(action: Int, offset: Long, x: Float, y: Float) {
+            val event = MotionEvent.obtain(time, time + offset, action, x, y, 0)
+            try { activity.dispatchTouchEvent(event) } finally { event.recycle() }
+        }
+        touch(MotionEvent.ACTION_DOWN, 0, x, y)
+        refresh()
+        touch(MotionEvent.ACTION_MOVE, 30, x + dx, y + dy)
+        touch(MotionEvent.ACTION_UP, 60, x + dx, y + dy)
     }
 
     private fun choosePage(value: String, reference: Boolean = false, confirm: Boolean = true) {

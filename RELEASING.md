@@ -11,7 +11,7 @@ The single version source is `app/build.gradle.kts`:
 - `PATCH`: start at `0` each month and increment for every published release,
   including features and fixes. Use the release month, not the build machine's clock.
 - `versionCode`: a separate increasing integer; **never reset it** with the month/year.
-- GitHub tag: `v26.10.4`; APK: `NaIgre-26.10.4.apk` for the current candidate.
+- GitHub tag: `v26.12.0`; APK: `NaIgre-26.12.0.apk` for the current candidate.
 
 | Variant | Application ID | Launcher label | Signing |
 | --- | --- | --- | --- |
@@ -42,10 +42,10 @@ release lint, builds the release APK, and verifies:
 - APK ZIP alignment, including 16 KB alignment of uncompressed native libraries.
   This is a packaging check, not a substitute for running on a 16 KB-page device.
 
-Output is under `build/public-release/26.10.4/` for the current candidate:
+Output is under `build/public-release/26.12.0/` for the current candidate:
 
-- `NaIgre-26.10.4.apk` — the one universal installable APK.
-- `NaIgre-26.10.4.apk.sha256` — APK checksum.
+- `NaIgre-26.12.0.apk` — the one universal installable APK.
+- `NaIgre-26.12.0.apk.sha256` — APK checksum.
 - `release-info.txt` — identity, signer fingerprint, checksum, Git revision and dirty-tree status.
 - `LICENSE`, `NOTICE` and `licenses/` — license texts/notices, also bundled in the APK.
 

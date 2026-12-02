@@ -6,8 +6,11 @@ import android.app.Dialog
 import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
@@ -37,6 +40,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import wund0r.naigre.reader.markdown.MarkdownEngine
 import wund0r.naigre.reader.navigation.*
+import wund0r.naigre.reader.pdf.MuPdfDocument
+import wund0r.naigre.reader.render.ReaderSurface
 import wund0r.naigre.reader.search.TextIndexCoordinator
 import wund0r.naigre.reader.search.TextSearchIndexRepository
 import wund0r.naigre.reader.table.*
@@ -79,7 +84,7 @@ class LocalizationUiTest {
         val id = UUID.randomUUID().toString()
         book = BookRecord(
             id = id, title = "Заметки лагеря.md", uri = Uri.fromFile(source).toString(),
-            kind = LibraryItemKind.MARKDOWN, color = 0xffb8bb26.toInt(), pageCount = parsed.sections.size,
+            kind = LibraryItemKind.MARKDOWN, color = BookColor.Custom(0xffb8bb26.toInt()), pageCount = parsed.sections.size,
             pdfBookmarks = parsed.sections.map {
                 BookmarkEntry(id, it.title, it.index, it.path, BookmarkSource.MARKDOWN_HEADING, stableKey = it.stableKey)
             }, sourceSize = source.length(), sourceLastModified = source.lastModified(),
@@ -347,7 +352,7 @@ class LocalizationUiTest {
                 assertEquals(activity.getColor(if (dark) R.color.naigre_dark_on_accent else R.color.naigre_light_on_accent),
                     button.currentTextColor)
                 val fill = (button.background as RippleDrawable).getDrawable(0) as GradientDrawable
-                assertEquals(activity.getColor(if (dark) R.color.naigre_dark_accent else R.color.naigre_light_accent),
+                assertEquals(activity.getColor(if (dark) R.color.naigre_dark_accent else R.color.naigre_light_search_highlight),
                     fill.color!!.defaultColor)
                 button.performClick()
             }
@@ -370,6 +375,9 @@ class LocalizationUiTest {
                 val help = field<Dialog>(activity, "quickstartDialog")
                 val root = help.findViewById<View>(android.R.id.content)
                 descendants(root).single { it.contentDescription == activity.getString(R.string.help_back) }.performClick()
+            }
+            instrumentation.waitForIdleSync()
+            scenario!!.onActivity { activity ->
                 assertNull(field<Dialog?>(activity, "quickstartDialog"))
                 assertTrue(field<Dialog>(activity, "libraryDialog").isShowing)
                 assertTrue(field<List<BookRecord>>(activity, "books").isEmpty())
@@ -492,7 +500,7 @@ class LocalizationUiTest {
                     assertEquals(if (width < 600) "⬒" else "◨", referenceAction.text.toString())
                     assertEquals(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
                         20f, activity.resources.displayMetrics), referenceAction.textSize, 0.01f)
-                    val referenceButtonSize = (48 * activity.resources.displayMetrics.density).toInt()
+                    val referenceButtonSize = (48 * activity.resources.displayMetrics.density).roundToInt()
                     assertEquals(referenceButtonSize, referenceAction.layoutParams.width)
                     assertEquals(referenceButtonSize, referenceAction.layoutParams.height)
                     for (id in listOf(R.string.navigate, R.string.full_text, R.string.all)) {
@@ -536,6 +544,100 @@ class LocalizationUiTest {
     }
 
     @Test
+    fun pdfSearchHighlightsLeaveTheTextVisibleInBothThemes() {
+        val file = File.createTempFile("highlight", ".pdf", context.cacheDir)
+        try {
+            val sourcePdf = PdfDocument()
+            try {
+                val page = sourcePdf.startPage(PdfDocument.PageInfo.Builder(360, 96, 1).create())
+                page.canvas.drawText("Search the library", 16f, 55f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 28f })
+                sourcePdf.finishPage(page)
+                file.outputStream().use(sourcePdf::writeTo)
+            } finally {
+                sourcePdf.close()
+            }
+            MuPdfDocument(file).use { document ->
+                val page = document.renderPage(0, 360)
+                val hits = document.searchText(0, listOf("library"), caseSensitive = false)
+                assertTrue(hits.isNotEmpty())
+                for (mode in listOf("DARK", "LIGHT")) {
+                    context.getSharedPreferences("pdf-jump", Context.MODE_PRIVATE).edit().putString("reader-theme", mode).commit()
+                    scenario = ActivityScenario.launch(MainActivity::class.java)
+                    awaitReady()
+                    scenario!!.onActivity { activity ->
+                        val surface = field<ReaderSurface>(activity, "readerSurface")
+                        surface.layout(0, 0, page.bitmap.width, page.bitmap.height)
+                        surface.setPages(page, null, resetTransform = true)
+                        surface.showSearchHighlights(0, hits, focusFirst = false)
+                        capture(surface, "pdf-search-$mode")
+                        val bitmap = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
+                        surface.draw(Canvas(bitmap))
+                        val bounds = hits.first()
+                        val colors = mutableSetOf<Int>()
+                        for (y in bounds.top.toInt() + 1 until bounds.bottom.toInt())
+                            for (x in bounds.left.toInt() + 1 until bounds.right.toInt()) colors += bitmap.getPixel(x, y)
+                        assertFalse("Search hit must tint the paper", Color.WHITE in colors)
+                        val ink = colors.minOf(Color::luminance)
+                        val paper = colors.maxOf(Color::luminance)
+                        assertTrue("Highlighted ink remains legible in $mode", (paper + 0.05) / (ink + 0.05) >= 4.5)
+                        bitmap.recycle()
+                        surface.clearPages()
+                    }
+                    scenario!!.close()
+                    scenario = null
+                }
+                page.bitmap.recycle()
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun activeTabUnderlineSpansShortAndLongTabsInBothThemes() {
+        for (mode in listOf("LIGHT", "DARK")) {
+            context.getSharedPreferences("pdf-jump", Context.MODE_PRIVATE).edit().putString("reader-theme", mode).commit()
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            awaitReady()
+            scenario!!.onActivity { activity ->
+                val bar = field<ViewGroup>(activity, "tabBar")
+                val root = field<View>(activity, "root")
+                val accent = activity.getColor(if (mode == "DARK") R.color.naigre_dark_accent else R.color.naigre_light_accent)
+                val books = field<MutableList<BookRecord>>(activity, "books")
+                val bookIndex = books.indexOfFirst { it.id == book.id }
+                val widths = mutableSetOf<Int>()
+                for (index in 0..1) {
+                    books[bookIndex] = books[bookIndex].copy(color = BookColor.Custom(if (index == 0) Color.WHITE else Color.BLACK))
+                    bar.getChildAt(index).performClick()
+                    invoke(activity, "renderTabBar")
+                    layout(root, 840, 640)
+                    val tab = bar.getChildAt(index)
+                    widths += tab.width
+                    val bitmap = Bitmap.createBitmap(tab.width, tab.height, Bitmap.Config.ARGB_8888)
+                    tab.draw(Canvas(bitmap))
+                    val thickness = (3 * activity.resources.displayMetrics.density).toInt()
+                    for (x in listOf(0, tab.width / 2, tab.width - 1)) {
+                        assertEquals(accent, bitmap.getPixel(x, tab.height - 1))
+                        assertEquals(accent, bitmap.getPixel(x, tab.height - thickness))
+                        val adjoining = bitmap.getPixel(x, tab.height - thickness - 1)
+                        assertNotEquals(accent, adjoining)
+                        if (mode == "LIGHT") assertEquals(activity.getColor(R.color.latte_base), adjoining)
+                        val top = Color.luminance(accent) + 0.05
+                        val bottom = Color.luminance(adjoining) + 0.05
+                        assertTrue(maxOf(top, bottom) / minOf(top, bottom) >= 3.0)
+                    }
+                    bitmap.recycle()
+                    assertNull(bar.getChildAt(1 - index).foreground)
+                }
+                assertEquals(2, widths.size)
+                capture(root, "teal-reader-$mode")
+            }
+            scenario!!.close()
+            scenario = null
+        }
+    }
+
+    @Test
     @SdkSuppress(minSdkVersion = 29)
     fun customBookColorOnlyCommitsOnApplyAndSurvivesRecreationWithoutReindexing() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -548,7 +650,7 @@ class LocalizationUiTest {
         openCustomColor()
         scenario!!.onActivity { activity ->
             val picker = colorPicker()
-            assertEquals(book.color, picker.color)
+            assertEquals(book.color.catalogRgb, picker.color)
             val input = descendants(picker).filterIsInstance<EditText>().single()
             input.setText("#123")
             assertNull(picker.color)
@@ -563,20 +665,20 @@ class LocalizationUiTest {
         openCustomColor()
         scenario!!.onActivity { activity ->
             val picker = colorPicker()
-            assertEquals(book.color, picker.color)
+            assertEquals(book.color.catalogRgb, picker.color)
             descendants(picker).filterIsInstance<EditText>().single().setText("#123aBc")
             picker.rootView.findViewById<View>(android.R.id.button1).performClick()
             val after = field<List<BookRecord>>(activity, "books").single()
-            assertEquals(before!!.copy(color = 0xff123abc.toInt()), after)
+            assertEquals(before!!.copy(color = BookColor.Custom(0xff123abc.toInt())), after)
             assertEquals(LibraryPreviewLoader.key(before!!), LibraryPreviewLoader.key(after))
         }
         await {
             (BookLibraryRepository(context).readCatalog() as? BookCatalogState.Loaded)
-                ?.library?.books?.single()?.color == 0xff123abc.toInt()
+                ?.library?.books?.single()?.color == BookColor.Custom(0xff123abc.toInt())
         }
         scenario!!.recreate()
         awaitReady()
-        scenario!!.onActivity { assertEquals(0xff123abc.toInt(), field<List<BookRecord>>(it, "books").single().color) }
+        scenario!!.onActivity { assertEquals(BookColor.Custom(0xff123abc.toInt()), field<List<BookRecord>>(it, "books").single().color) }
         assertEquals(indexRun, index.progress(book.id)!!.indexRunId)
         openCustomColor()
         scenario!!.onActivity {
@@ -590,7 +692,7 @@ class LocalizationUiTest {
         }
         instrumentation.waitForIdleSync()
         clickMenuItem(0) // Presets still work after selecting a custom color.
-        scenario!!.onActivity { assertEquals(0xff79a7d3.toInt(), field<List<BookRecord>>(it, "books").single().color) }
+        scenario!!.onActivity { assertEquals(BookColor.Preset.BLUE, field<List<BookRecord>>(it, "books").single().color) }
     }
 
     @Test
@@ -639,6 +741,35 @@ class LocalizationUiTest {
             }
             scenario!!.close()
             scenario = null
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun oliveBookCanKeepItsColorOrChooseANewPreset() {
+        BookLibraryRepository(context).saveCatalog(
+            BookLibraryState(listOf(book.copy(color = BookColor.Preset.OLIVE)), linkedSetOf(book.id), emptyList(), emptyList()),
+        )
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitReady()
+        fun openPicker() {
+            scenario!!.onActivity { activity ->
+                MainActivity::class.java.getDeclaredMethod("showBookColorDialog", String::class.java)
+                    .apply { isAccessible = true }.invoke(activity, book.id)
+            }
+            instrumentation.waitForIdleSync()
+        }
+        openPicker()
+        scenario!!.onActivity {
+            assertEquals(10, menuList().count)
+            assertEquals(8, menuList().checkedItemPosition)
+        }
+        clickMenuItem(7)
+        openPicker()
+        scenario!!.onActivity { activity ->
+            assertEquals(BookColor.Preset.RED, field<List<BookRecord>>(activity, "books").single().color)
+            assertEquals(9, menuList().count)
+            assertEquals(7, menuList().checkedItemPosition)
         }
     }
 

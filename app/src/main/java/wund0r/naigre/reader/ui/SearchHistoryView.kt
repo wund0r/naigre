@@ -123,7 +123,7 @@ class SearchHistoryView(context: Context, private val palette: UiPalette) : Line
     private fun heading(column: LinearLayout, title: Int, clear: Int, onClear: () -> Unit) {
         val heading = label(context.getString(R.string.history_heading, context.getString(title)), 14f, true).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setTextColor(palette.accent)
+            setTextColor(palette.accentText)
             isFocusable = true
             setOnClickListener {
                 PopupMenu(context, this).apply {

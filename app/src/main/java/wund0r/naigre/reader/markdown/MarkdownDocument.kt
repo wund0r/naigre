@@ -8,6 +8,13 @@ import android.text.Spanned
 import android.widget.TextView
 import io.noties.markwon.Markwon
 import io.noties.markwon.AbstractMarkwonPlugin
+import android.text.TextPaint
+import io.noties.markwon.MarkwonSpansFactory
+import io.noties.markwon.core.CoreProps
+import io.noties.markwon.core.spans.LinkSpan
+import org.commonmark.node.Link
+import wund0r.naigre.reader.theme.ReaderThemeMode
+import wund0r.naigre.reader.theme.UiPalette
 import io.noties.markwon.MarkwonVisitor
 import io.noties.markwon.core.spans.HeadingSpan
 import io.noties.markwon.ext.tables.TablePlugin
@@ -40,7 +47,10 @@ data class MarkdownContent(
 )
 
 /** Keeps the rendering library behind one small boundary. */
-class MarkdownEngine(context: android.content.Context) {
+class MarkdownEngine(
+    context: android.content.Context,
+    palette: UiPalette = UiPalette.resolve(context, ReaderThemeMode.SYSTEM),
+) {
     private val markwon = Markwon.builder(context.applicationContext)
         .usePlugin(TablePlugin.create(context.applicationContext))
         .usePlugin(object : AbstractMarkwonPlugin() {
@@ -48,11 +58,19 @@ class MarkdownEngine(context: android.content.Context) {
                 builder.inlineParserFactory(wikiLinkInlineParser())
             }
 
+            override fun configureSpansFactory(builder: MarkwonSpansFactory.Builder) {
+                builder.setFactory(Link::class.java) { config, props ->
+                    object : LinkSpan(config.theme(), CoreProps.LINK_DESTINATION.require(props), config.linkResolver()) {
+                        override fun updateDrawState(ds: TextPaint) = palette.styleMarkdownLink(ds)
+                    }
+                }
+            }
+
             override fun configureVisitor(builder: MarkwonVisitor.Builder) {
                 builder.on(WikiLinkNode::class.java) { visitor, node ->
                     val start = visitor.length()
                     visitor.visitChildren(node)
-                    visitor.setSpans(start, WikiLinkSpan(node.spec))
+                    visitor.setSpans(start, WikiLinkSpan(node.spec, palette))
                 }
             }
         })

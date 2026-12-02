@@ -194,7 +194,7 @@ class TableSessionControllerTest {
         id = "book",
         title = title,
         uri = "content://book",
-        color = color,
+        color = BookColor.Custom(color),
         pageCount = pageCount,
         pdfBookmarks = emptyList(),
         tagIds = tagIds,

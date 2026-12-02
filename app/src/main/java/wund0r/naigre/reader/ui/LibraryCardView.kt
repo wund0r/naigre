@@ -6,8 +6,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.BackgroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.widget.AbsListView
@@ -109,7 +111,7 @@ class LibraryCardView(
     fun bind(item: BookRecord, onTable: Boolean, tagNames: String, metadata: String, problem: String?) {
         book = item
         background = cardBackground(if (onTable) palette.surfaceSelected else palette.surfaceRaised)
-        dot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(item.color) }
+        dot.background = palette.bookDot(context, palette.bookColor(item))
         selected.isChecked = onTable
         selected.text = context.getString(if (onTable) R.string.on_table else R.string.in_library)
         menu.contentDescription = context.getString(R.string.item_actions_description, item.title)
@@ -117,7 +119,12 @@ class LibraryCardView(
         title.contentDescription = item.fileName
         tags.text = tagNames
         // Problems use the reserved metadata slot, never an extra row that changes card height.
-        summary.text = problem ?: metadata
+        summary.text = if (problem != null && onTable && !palette.isDark) {
+            // Latte Red needs Base behind small text on a selected (Crust) card.
+            SpannableString(problem).apply {
+                setSpan(BackgroundColorSpan(palette.background), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        } else problem ?: metadata
         summary.setTextColor(if (problem == null) palette.textSecondary else palette.error)
         summary.contentDescription = problem ?: metadata
         val key = LibraryPreviewLoader.key(item)

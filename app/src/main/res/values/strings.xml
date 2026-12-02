@@ -115,12 +115,13 @@
   <string name="page_turn_swipe">"Swipe"</string>
   <string name="page_turn_both">"Edge taps + swipe"</string>
   <string name="color_blue">"Blue"</string>
-  <string name="color_coral">"Coral"</string>
+  <string name="color_peach">Peach</string>
   <string name="color_green">"Green"</string>
-  <string name="color_violet">"Violet"</string>
-  <string name="color_amber">"Amber"</string>
+  <string name="color_mauve">Mauve</string>
+  <string name="color_yellow">Yellow</string>
   <string name="color_teal">"Teal"</string>
-  <string name="color_rose">"Rose"</string>
+  <string name="color_pink">Pink</string>
+  <string name="color_red">Red</string>
   <string name="color_olive">"Olive"</string>
   <string name="loading_library">"Loading library…"</string>
   <string name="library_ready">"Library is ready"</string>

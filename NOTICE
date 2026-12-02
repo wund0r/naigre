@@ -34,6 +34,11 @@ Source: https://github.com/JetBrains/kotlin/tree/v2.2.10
 Apache License 2.0: licenses/Apache-2.0.txt
 Additional stdlib notices (GWT, Guava, ThreeTenBP, Boost): licenses/kotlin/.
 
+Catppuccin palette (Mocha and Latte)
+Copyright (c) 2021 Catppuccin. MIT License.
+Source: https://github.com/catppuccin/palette
+License and copyright notice: licenses/catppuccin-MIT.txt
+
 Annotations in the resolved runtime dependency graph:
 - androidx.annotation:annotation:1.1.0 (Android Open Source Project; Apache-2.0)
   https://dl.google.com/dl/android/maven2/androidx/annotation/annotation/1.1.0/annotation-1.1.0-sources.jar

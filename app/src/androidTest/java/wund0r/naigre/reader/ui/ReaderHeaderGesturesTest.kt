@@ -91,7 +91,7 @@ class ReaderHeaderGesturesTest {
         fixture.gestures.clear()
     }
 
-    @Test fun nativeHoldTransfersOnceAndItsReleaseDoesNotSelectOrReturn() {
+    @Test fun holdWithVerticalDriftTransfersOnceAndItsReleaseDoesNotSelectOrReturn() {
         var fixture: Fixture? = null
         var holds = 0
         var otherActions = 0
@@ -104,6 +104,7 @@ class ReaderHeaderGesturesTest {
                     true
                 }, onReturn = { otherActions++ })
                 event(time, time, MotionEvent.ACTION_DOWN, 50f)
+                event(time, time + 30, MotionEvent.ACTION_MOVE, 50f, 50f + ViewConfiguration.get(context).scaledTouchSlop + 1)
             }
         }
         SystemClock.sleep(ViewConfiguration.getLongPressTimeout().toLong() + 100)
@@ -155,8 +156,8 @@ class ReaderHeaderGesturesTest {
             event(time, time + 40, MotionEvent.ACTION_UP, x)
         }
 
-        fun event(down: Long, time: Long, action: Int, x: Float) {
-            val event = MotionEvent.obtain(down, time, action, x, 50f, 0)
+        fun event(down: Long, time: Long, action: Int, x: Float, y: Float = 50f) {
+            val event = MotionEvent.obtain(down, time, action, x, y, 0)
             try { gestures.dispatch(event) { root.dispatchTouchEvent(event) } } finally { event.recycle() }
         }
     }

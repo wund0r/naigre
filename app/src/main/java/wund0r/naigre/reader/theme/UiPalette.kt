@@ -5,6 +5,8 @@ package wund0r.naigre.reader.theme
 import android.content.Context
 import android.content.res.Configuration
 import wund0r.naigre.reader.R
+import wund0r.naigre.reader.table.BookColor
+import wund0r.naigre.reader.table.BookRecord
 
 enum class ReaderThemeMode(val labelRes: Int) {
     DARK(R.string.theme_dark),
@@ -30,10 +32,22 @@ data class UiPalette(
     val accent: Int,
     val onAccent: Int,
     val error: Int,
-    val searchMatch: Int,
     val searchHighlight: Int,
     val pagePlaceholder: Int,
+    private val presetColors: Map<BookColor.Preset, Int>,
 ) {
+    val onSearchHighlight: Int get() = if (isDark) background else textPrimary
+
+    val accentText: Int get() = if (isDark) accent else textPrimary
+    val selectedFill: Int get() = if (isDark) accent else searchHighlight
+
+    fun bookColor(color: BookColor): Int = when (color) {
+        is BookColor.Custom -> color.catalogRgb
+        is BookColor.Preset -> presetColors.getValue(color)
+    }
+
+    fun bookColor(book: BookRecord): Int = bookColor(book.color)
+
     companion object {
         fun resolve(context: Context, mode: ReaderThemeMode): UiPalette {
             val systemDark = context.resources.configuration.uiMode and
@@ -43,6 +57,9 @@ data class UiPalette(
 
         private fun fromResources(context: Context, dark: Boolean): UiPalette = UiPalette(
             isDark = dark,
+            presetColors = BookColor.Preset.entries.associateWith {
+                context.getColor(if (dark) it.darkResource else it.lightResource)
+            },
             background = context.getColor(if (dark) R.color.naigre_dark_background else R.color.naigre_light_background),
             surface = context.getColor(if (dark) R.color.naigre_dark_surface else R.color.naigre_light_surface),
             surfaceRaised = context.getColor(
@@ -66,10 +83,9 @@ data class UiPalette(
                 if (dark) R.color.naigre_dark_on_accent else R.color.naigre_light_on_accent,
             ),
             error = context.getColor(if (dark) R.color.naigre_dark_error else R.color.naigre_light_error),
-            searchMatch = context.getColor(
-                if (dark) R.color.naigre_dark_search_match else R.color.naigre_light_search_match,
+            searchHighlight = context.getColor(
+                if (dark) R.color.naigre_dark_accent else R.color.naigre_light_search_highlight,
             ),
-            searchHighlight = context.getColor(R.color.naigre_search_highlight),
             pagePlaceholder = context.getColor(
                 if (dark) R.color.naigre_dark_page_placeholder else R.color.naigre_light_page_placeholder,
             ),

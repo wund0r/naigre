@@ -87,10 +87,11 @@ previews too. Forgetting an item clears its cached previews, not its source file
 
 Use **Menu → Reading view → Reset zoom** to reset the view.
 
-Book colors identify the same item across library, tabs and search. In the book's
-**⋮ → Choose color**, pick a preset or **Custom…**: adjust hue, saturation and
-brightness, or enter `#RRGGBB`. The swatch and tab preview update immediately;
-**Apply** saves the color, while **Cancel** leaves it unchanged.
+Book colors identify the same item across the library, tabs and search. In the book's
+**⋮ → Choose color**, pick a preset that adapts to the light and dark themes, or
+choose **Custom…** to use the same color in both. Adjust hue, saturation and
+brightness or enter `#RRGGBB`. The swatch and tab preview update as you edit.
+Choose **Apply** to save the color.
 
 The search book-selector row narrows either search mode to one item. Switching modes retains
 your query; reopening Search normally starts empty.
@@ -101,6 +102,8 @@ is case-insensitive. Use **Show more** when further matches are available. Image
 
 The reference pane is on the right in Wide layout and above the main reader in
 Tall layout. Change layout/theme/fullscreen in **Menu → Interface**.
+Dark uses Catppuccin Mocha and Light uses Catppuccin Latte. Both use Teal for
+the active tab and other controls. Choose System to follow Android’s theme.
 The Library's top-left **⋮** menu also provides Reading view, Interface and
 Diagnostics, without needing to open a book. Changing theme keeps the Library
 open with the same tag filter.

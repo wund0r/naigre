@@ -1,6 +1,6 @@
 # NaIgre: help
 
-NaIgre lets you read several files at once and switch between them quickly. It only reads local files and does not modify them.
+NaIgre lets you view several books or images at once and switch between them quickly.
 
 ## Quickstart
 
@@ -36,25 +36,27 @@ Now you can move between your campaign materials in a flash! More features are d
 ## What files are supported?
 
 - **PDF:** links, bookmarks, and annotations are supported.
-- **Image folders:** each folder is an album, and you can find any image in it by filename. One album counts as one book.
-- **Markdown:** one `.md` note counts as one book. NaIgre treats Markdown headings as bookmarks, so you can find them quickly. Embedded images are not displayed. Use wiki links below to open files.
+- **Image folders:** each folder is an album, and you can find any image in it by filename.
+- **Markdown:** one `.md` note counts as one book. NaIgre treats Markdown headings as bookmarks, so you can find them quickly. Embedded images are not displayed.
 
-## Links from your notes
+## Links in Markdown notes
 
-`[[downtime.pdf#page=12|Pazuzu]]` displays **Pazuzu** and opens physical PDF page 12. `[[maps/level 3.jpg]]` displays **level 3.jpg** and opens that image. You can also link to a PDF or Markdown note without a page number to open its start.
+`[[downtime.pdf#page=12|Carousing]]` appears as **Carousing** and opens page 12 of the PDF. `[[maps/level 3.jpg]]` appears as **level 3.jpg** and opens that image. A link to a PDF or Markdown note without a page number opens the start of the document.
 
-Tap a link to open it in a new tab or switch to its existing tab; an existing tab keeps its reading position. Hold the link to open it in the reference pane. NaIgre searches files on the table first. If a match is only in the Library, it asks before adding the book or image album to the table. If several files match, choose the one you want.
+Tap a link to open it in a new tab or switch to its existing tab. Hold the link to open it in the reference pane.
 
-Paths such as `maps/level 3.jpg` match campaign-relative paths recorded when adding a folder. Rescan older folder imports to record PDF/Markdown paths. Inside a Markdown table cell, escape the alias separator: `[[downtime.pdf#page=12\|Pazuzu]]`.
+Paths such as `maps/level 3.jpg` are relative to the campaign folder. Inside a Markdown table cell, escape the label separator like this: `[[downtime.pdf#page=12\|Carousing]]`.
+
+[Obsidian](https://obsidian.md/) uses the same link format, so you can write your notes there and read them in NaIgre.
 
 ## Interface tips (and more)
 
-- With the search field empty, recent searches appear on the left and recently closed tabs on the right, on every screen size. Tap a search to repeat it with its saved mode and scope. Tap a closed tab to restore it in the current tab; **+** opens it in a new tab (hold for the background), and **◨** opens it in the reference pane, at its saved reading position. **More history** expands both columns from 3 to up to 10 entries each; **Less history** collapses them again. Each **⋮** heading menu clears its history. Histories survive app restarts and show materials currently on the table.
-- Tap **+** in a search result to open it in a new tab. Hold it to open the result in a new tab in the background, so you can open several tabs from one search. Results that are already open show **✓** instead of **+**; tap it to switch to the corresponding tab.
-- Tap a tab name to select it immediately. Hold it to move the tab into the reference pane; an existing document reference takes its place in the tab strip. Hold a document reference indicator to make it a regular tab and close the reference pane. The last regular tab can only move when there is a document reference to swap with. Document references are restored when you reopen the app.
-- Double-tap a tab name or document reference title to return to its original destination. Tap **×** to close a tab or reference; the last regular tab stays open. The reference page-number button still opens its page picker. Search-result references keep their **Edit** and **×** controls.
+- Tap **+** beside a search result to open it in a new tab. Hold **+** to open several results in background tabs from the same search. An open result shows **✓** in place of **+**. Tap it to switch to that tab.
+- Hold a tab name to move it into the reference pane. Hold the document indicator in the reference pane to make it a regular tab and close the pane.
+- When the search field is empty, recent searches appear on the left and recently closed tabs on the right. Tap a search to repeat it with its saved mode and scope. Tap a closed tab to restore it in the current tab. Use **+** for a new tab (hold for a background tab) or **◨** for the reference pane.
+- Double-tap a tab name or the reference pane title to return to the position where you first opened it.
 - Tap headings in Markdown notes to fold them. It works here too :)
-- Tap the page number at the top right to open a specific page in a new tab named **Page 12**, for example. The previous tab keeps its reading position. Page jumps inside the reference pane stay in that pane.
+- Tap the page number at the top right to open a specific page in a new tab named **Page 12**, for example.
 - Turn on fullscreen in **Menu → Interface**. The app will even appear over the lock screen, so you can read without unlocking your tablet or phone.
 - The app supports landscape and portrait orientations; the reference pane moves to a different position when the layout changes.
 - Change the theme in **Menu → Interface**.
@@ -65,7 +67,7 @@ Paths such as `maps/level 3.jpg` match campaign-relative paths recorded when add
 
 By default, every item you add goes on the **table**, meaning you can access them all at once. If you don't need a particular book on the table right now, uncheck it in the **Library**.
 
-If you'd like separate tables for different campaigns, use **tags**. Assign tags to an item from its **⋮** menu. Your tags appear at the top. Tap a tag to show its items, or hold it for group actions and to select all its items.
+If you'd like separate tables for different campaigns, use **tags**. Assign tags to an item from its **⋮** menu. Your tags appear at the top. Tap a tag to show its items, or hold it for group actions.
 
 Each item gets its own color by default, so it's easy to tell which book a search result came from. You can choose a custom color for a book from its **⋮** menu in the Library.
 
@@ -73,7 +75,7 @@ You can also **Forget** a book. This removes it and all its associated data from
 
 ## If your PDF has no table of contents
 
-You can fix that without editing the PDF. Put a `.txt` file next to it: NaIgre reads each line as a bookmark.
+You can fix that without editing the PDF. Place a text file with the same name beside it, such as `book_name.txt` for `book_name.pdf`. NaIgre reads each entry as a bookmark.
 
 The syntax is a bookmark name, two colons, and a page number:
 
@@ -96,11 +98,13 @@ Great Cavern::123
 Appendix::150
 ```
 
-In this example, searching for “great cavern” returns “Cult Hideout > Level 2 > Great Cavern”. Headings without page numbers group entries; `---` resets the hierarchy. Put a matching `.txt` file, such as `book_name.txt`, beside `book_name.pdf` to import the table of contents automatically when you add the folder. Or import the `.txt` file manually from the book's **⋮ → Import txt TOC** menu.
+In this example, searching for “cavern” returns “Cult Hideout > Level 2 > Great Cavern”. Headings without page numbers group entries; `---` resets the hierarchy.
+
+Put a matching `.txt` file, such as `book_name.txt`, beside `book_name.pdf` to import the table of contents automatically when you add the folder. Or import the `.txt` file manually from the book's **⋮ → Import txt TOC** menu.
 
 ## Files and troubleshooting
 
-- Changed a file? NaIgre will probably show the new version automatically. If it doesn't, you can rescan the item from the book's **⋮** menu.
+- Changed a file? NaIgre usually reloads the file automatically. If it doesn't, you can rescan the item from the book's **⋮** menu.
 - Full-text search in PDFs needs a text layer. It won't work on a scanned book until you run OCR on it with another tool.
-- Uninstalling the app or clearing its data removes your library information and history. The files and notes themselves are not deleted.
+- Uninstalling the app or clearing its data removes your library information and history. Your source files stay on the device.
 - Have feedback? Message @wund0r on Telegram or email naigre@testchamber.one.

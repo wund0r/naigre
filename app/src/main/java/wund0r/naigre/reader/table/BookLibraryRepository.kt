@@ -160,7 +160,7 @@ class BookLibraryRepository internal constructor(
                     fileName = item.optString("fileName", item.getString("title")),
                     uri = item.getString("uri"),
                     kind = kind,
-                    color = item.getInt("color"),
+                    color = BookColor.fromCatalog(item.getInt("color"), item.optNullableString("colorPreset")),
                     pageCount = pageCount,
                     pdfBookmarks = emptyList(),
                     externalBookmarks = emptyList(),
@@ -262,7 +262,8 @@ class BookLibraryRepository internal constructor(
                                 .put("fileName", book.fileName)
                                 .put("uri", book.uri)
                                 .put("kind", book.kind.name)
-                                .put("color", book.color)
+                                .put("color", book.color.catalogRgb)
+                                .put("colorPreset", (book.color as? BookColor.Preset)?.name ?: "CUSTOM")
                                 .put("pages", book.pageCount)
                                 .put("bookmarkCount", book.bookmarkCount)
                                 .put("tocLabel", book.externalTocLabel ?: JSONObject.NULL)

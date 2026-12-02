@@ -70,7 +70,7 @@ class QuickstartDialog(
         header.addView(contents, LinearLayout.LayoutParams(-2, -2))
         contentView.addView(header, LinearLayout.LayoutParams(-1, -2))
         val body = FrameLayout(context)
-        surface.setUiColors(palette.background, palette.textPrimary)
+        surface.setUiColors(palette.background, palette.textPrimary, palette.accentText)
         body.addView(surface, FrameLayout.LayoutParams(-1, -1))
         val status = TextView(context).apply {
             text = context.getString(R.string.help_loading)
@@ -86,7 +86,7 @@ class QuickstartDialog(
         loader.execute {
             val result = runCatching {
                 val source = context.resources.openRawResource(R.raw.quickstart).bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val parser = MarkdownEngine(context)
+                val parser = MarkdownEngine(context, palette)
                 parser to parser.parse(source)
             }
             contentView.post {

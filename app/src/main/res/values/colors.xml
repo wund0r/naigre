@@ -1,38 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="naigre_search_highlight">#D79921</color>
-    <color name="naigre_icon_background">#282828</color>
-    <color name="naigre_icon_paper">#ebdbb2</color>
-    <color name="naigre_icon_mustard">#d79921</color>
+    <!-- Catppuccin Mocha and Latte. The reader chooses a flavor independently of Android night mode. -->
+    <color name="mocha_base">#1E1E2E</color>
+    <color name="mocha_mantle">#181825</color>
+    <color name="mocha_crust">#11111B</color>
+    <color name="mocha_surface0">#313244</color>
+    <color name="mocha_surface1">#45475A</color>
+    <color name="mocha_overlay0">#6C7086</color>
+    <color name="mocha_text">#CDD6F4</color>
+    <color name="mocha_subtext1">#BAC2DE</color>
+    <color name="mocha_subtext0">#A6ADC8</color>
+    <color name="mocha_blue">#89B4FA</color>
+    <color name="mocha_peach">#FAB387</color>
+    <color name="mocha_green">#A6E3A1</color>
+    <color name="mocha_mauve">#CBA6F7</color>
+    <color name="mocha_yellow">#F9E2AF</color>
+    <color name="mocha_teal">#94E2D5</color>
+    <color name="mocha_pink">#F5C2E7</color>
+    <color name="mocha_red">#F38BA8</color>
 
-    <!-- Warm, restrained neutrals inspired by Gruvbox. -->
-    <color name="naigre_dark_background">#1D2021</color>
-    <color name="naigre_dark_surface">#282828</color>
-    <color name="naigre_dark_surface_raised">#32302F</color>
-    <color name="naigre_dark_surface_selected">#3C3836</color>
-    <color name="naigre_dark_divider">#504945</color>
-    <color name="naigre_dark_text_primary">#EBDBB2</color>
-    <color name="naigre_dark_text_secondary">#BDAE93</color>
-    <color name="naigre_dark_text_muted">#A89984</color>
-    <color name="naigre_dark_accent">#D79921</color>
-    <color name="naigre_dark_on_accent">#1D2021</color>
-    <color name="naigre_dark_error">#FB4934</color>
-    <color name="naigre_dark_search_match">#FABD2F</color>
-    <color name="naigre_dark_page_placeholder">#928374</color>
-    <color name="naigre_dark_control_highlight">#33EBDBB2</color>
+    <color name="latte_base">#EFF1F5</color>
+    <color name="latte_mantle">#E6E9EF</color>
+    <color name="latte_crust">#DCE0E8</color>
+    <color name="latte_surface0">#CCD0DA</color>
+    <color name="latte_text">#4C4F69</color>
+    <color name="latte_subtext1">#5C5F77</color>
+    <color name="latte_blue">#1E66F5</color>
+    <color name="latte_peach">#FE640B</color>
+    <color name="latte_green">#40A02B</color>
+    <color name="latte_mauve">#8839EF</color>
+    <color name="latte_yellow">#DF8E1D</color>
+    <color name="latte_teal">#179299</color>
+    <color name="latte_pink">#EA76CB</color>
+    <color name="latte_red">#D20F39</color>
 
-    <color name="naigre_light_background">#EDE7D5</color>
-    <color name="naigre_light_surface">#F4F0E6</color>
-    <color name="naigre_light_surface_raised">#FBF8F0</color>
-    <color name="naigre_light_surface_selected">#E2DAC7</color>
-    <color name="naigre_light_divider">#CFC5AF</color>
-    <color name="naigre_light_text_primary">#3C3836</color>
-    <color name="naigre_light_text_secondary">#665C54</color>
-    <color name="naigre_light_text_muted">#75675D</color>
-    <color name="naigre_light_accent">#9D5C00</color>
-    <color name="naigre_light_on_accent">#FBF8F0</color>
-    <color name="naigre_light_error">#9D0006</color>
-    <color name="naigre_light_search_match">#9D5C00</color>
-    <color name="naigre_light_page_placeholder">#D5C4A1</color>
-    <color name="naigre_light_control_highlight">#333C3836</color>
+    <color name="naigre_dark_background">@color/mocha_base</color>
+    <color name="naigre_dark_surface">@color/mocha_mantle</color>
+    <color name="naigre_dark_surface_raised">@color/mocha_base</color>
+    <color name="naigre_dark_surface_selected">@color/mocha_surface0</color>
+    <color name="naigre_dark_divider">@color/mocha_surface1</color>
+    <color name="naigre_dark_text_primary">@color/mocha_text</color>
+    <color name="naigre_dark_text_secondary">@color/mocha_subtext1</color>
+    <color name="naigre_dark_text_muted">@color/mocha_subtext0</color>
+    <color name="naigre_dark_accent">@color/mocha_teal</color>
+    <color name="naigre_dark_on_accent">@color/mocha_crust</color>
+    <color name="naigre_dark_error">@color/mocha_red</color>
+    <color name="naigre_dark_page_placeholder">@color/mocha_overlay0</color>
+    <color name="naigre_dark_control_highlight">#3394E2D5</color>
+
+    <color name="naigre_light_background">@color/latte_base</color>
+    <color name="naigre_light_surface">@color/latte_mantle</color>
+    <color name="naigre_light_surface_raised">@color/latte_base</color>
+    <color name="naigre_light_surface_selected">@color/latte_crust</color>
+    <color name="naigre_light_divider">@color/latte_surface0</color>
+    <color name="naigre_light_text_primary">@color/latte_text</color>
+    <color name="naigre_light_text_secondary">@color/latte_subtext1</color>
+    <color name="naigre_light_text_muted">@color/latte_subtext1</color>
+    <color name="naigre_light_accent">@color/latte_teal</color>
+    <color name="naigre_light_on_accent">@color/latte_text</color>
+    <color name="naigre_light_error">@color/latte_red</color>
+    <color name="naigre_light_page_placeholder">@color/latte_surface0</color>
+    <color name="naigre_light_control_highlight">#33179299</color>
+
+    <!-- 18% Latte Teal on Base. -->
+    <color name="naigre_light_search_highlight">#C8E0E4</color>
+    <color name="naigre_legacy_olive_dark">#B3B747</color>
+    <color name="naigre_legacy_olive_light">#4E5001</color>
+
+    <color name="naigre_icon_background">@color/latte_base</color>
+    <color name="naigre_icon_book">@color/latte_text</color>
+    <color name="naigre_icon_accent">@color/latte_teal</color>
 </resources>

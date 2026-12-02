@@ -88,7 +88,7 @@ class LibraryPreviewTest {
 
     private fun book(source: File, kind: LibraryItemKind) = BookRecord(UUID.randomUUID().toString(),
         "Очень длинное название документа для проверки размещения", fileName = "Длинное название.${source.extension}",
-        uri = Uri.fromFile(source).toString(), kind = kind, color = Color.BLUE, pageCount = 1,
+        uri = Uri.fromFile(source).toString(), kind = kind, color = BookColor.Custom(Color.BLUE), pageCount = 1,
         pdfBookmarks = emptyList(), sourceRevisionToken = UUID.randomUUID().toString())
 
     private fun load(book: BookRecord): LibraryPreview? {
