@@ -1,5 +1,19 @@
 # NaIgre changelog
 
+## 26.12.1
+
+### Русский
+
+- Теперь из одной Markdown-заметки можно перейти в другую по короткой ссылке Obsidian. Например, `[[Пепе]]` открывает `Пепе.md`, а `[[Пепе|трактирщик]]` показывает ту же ссылку с подписью «трактирщик». Нажми ссылку, чтобы открыть вкладку или вернуться в уже открытую. Удерживай её, чтобы открыть заметку в выноске.
+- Ссылка `[[Пепе#Секреты]]` ведёт прямо к заголовку в другой заметке. Ссылка `[[#Раунд 2]]` переходит к заголовку в текущей вкладке или выноске и раскрывает свёрнутый раздел. Если заголовки повторяются, можно уточнить путь, например `[[Пепе#Акт II#Секреты]]`.
+- Для заметок, добавленных из папки кампании, подходят пути вида `[[Персонажи/Пепе]]` и относительные ссылки вроде `[[../Персонажи/Пепе]]`.
+
+### English
+
+- Follow Obsidian links between Markdown notes. `[[Pepe]]` opens `Pepe.md`, and `[[Pepe|the innkeeper]]` displays the same link as “the innkeeper”. Tap to open or reuse a tab, or hold to open the note in the reference pane.
+- Jump straight to a heading with `[[Pepe#Secrets]]`. Within the current note, `[[#Round 2]]` jumps in the same pane and reveals the heading if it was folded. Include a parent heading to distinguish repeated names, as in `[[Pepe#Act II#Secrets]]`.
+- Notes imported from a campaign folder support folder paths such as `[[NPCs/Pepe]]` and relative links such as `[[../NPCs/Pepe]]`.
+
 ## 26.12.0
 
 ### Русский

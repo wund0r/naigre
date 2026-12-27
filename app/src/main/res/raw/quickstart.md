@@ -45,6 +45,10 @@ Now you can move between your campaign materials in a flash! More features are d
 
 Tap a link to open it in a new tab or switch to its existing tab. Hold the link to open it in the reference pane.
 
+`[[Pepe]]` opens `Pepe.md`. Use `[[Pepe|the innkeeper]]` to give the link a different label. If several notes on the table share a name, choose one or include its folder, as in `[[NPCs/Pepe]]`. For notes imported from a campaign folder, `[[../NPCs/Pepe]]` starts from the folder containing the current note.
+
+`[[Pepe#Secrets]]` opens the **Secrets** heading. `[[#Round 2]]` jumps within the note and pane you’re reading, revealing the heading even if it was folded. If a heading occurs twice, the first one wins. Include its parent to select another, as in `[[Pepe#Act II#Secrets]]`.
+
 Paths such as `maps/level 3.jpg` are relative to the campaign folder. Inside a Markdown table cell, escape the label separator like this: `[[downtime.pdf#page=12\|Carousing]]`.
 
 [Obsidian](https://obsidian.md/) uses the same link format, so you can write your notes there and read them in NaIgre.

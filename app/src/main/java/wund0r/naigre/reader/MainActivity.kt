@@ -3860,7 +3860,7 @@ class MainActivity : Activity() {
         val document = pdf ?: return
         if (pdfBookId != activeTabOrNull()?.bookId) return
         val clamped = pageIndex.coerceIn(0, document.pageCount - 1)
-        if (clamped == currentPage) return
+        if (clamped == currentPage && document !is MarkdownDocument) return
         capturePrimaryImageViewport()
         currentPage = clamped
         activeTab().pendingDestinationY = null
@@ -3874,7 +3874,7 @@ class MainActivity : Activity() {
         val reference = referenceLocation ?: return
         val pageCount = bookById(reference.bookId)?.pageCount ?: return
         val clamped = pageIndex.coerceIn(0, pageCount - 1)
-        if (clamped == reference.pageIndex) return
+        if (clamped == reference.pageIndex && bookById(reference.bookId)?.kind != LibraryItemKind.MARKDOWN) return
         captureReferenceImageViewport()
         reference.pageIndex = clamped
         referenceMarkdownState.requestNavigation()
@@ -3885,11 +3885,14 @@ class MainActivity : Activity() {
     private fun openWikiLink(spec: WikiLinkSpec, alongside: Boolean, source: MarkdownSurface) {
         if (!requireCatalogReady()) return
         val generation = ++wikiLinkGeneration
-        val state = if (source === primaryMarkdownSurface) markdownReadingStates[activeTabOrNull()] else
-            referenceLocation?.let { markdownReadingStates[it] }
+        val fromReference = source === referenceMarkdownSurface
+        val sourceTab = (if (fromReference) referenceLocation else activeTabOrNull()) ?: return
+        val sourceBook = bookById(sourceTab.bookId) ?: return
+        val state = markdownReadingStates[sourceTab]
         val current = {
             !destroying && !isDestroyed && generation == wikiLinkGeneration &&
-                source.visibility == View.VISIBLE && source.isShowing(state)
+                sourceTab === (if (fromReference) referenceLocation else activeTabOrNull()) &&
+                sourceTab.bookId == sourceBook.id && source.visibility == View.VISIBLE && source.isShowing(state)
         }
         if (!spec.valid) {
             Toast.makeText(this, getString(R.string.wiki_link_invalid, spec.target), Toast.LENGTH_SHORT).show()
@@ -3902,7 +3905,7 @@ class MainActivity : Activity() {
             val scope = books.filter { (it.id in selection) == onTable }
             val tokens = scope.associate { it.id to tableSessionController.captureContentOperation(it.id) }
             val pending = scope.filter {
-                it.kind == LibraryItemKind.IMAGE_COLLECTION && !it.indexLoaded && WikiLinkResolver.mayContain(spec, it)
+                it.kind == LibraryItemKind.IMAGE_COLLECTION && !it.indexLoaded && WikiLinkResolver.mayContain(spec, it, sourceBook)
             }
             val resolve: (List<BookIndexLoadResult>) -> Unit = resolve@{ results ->
                 if (!current()) return@resolve
@@ -3918,11 +3921,11 @@ class MainActivity : Activity() {
                 }
                 val hydrated = results.filterIsInstance<BookIndexLoadResult.Loaded>().associate { it.book.id to it.book }
                 val candidates = latestScope.map { book -> hydrated[book.id]?.let { mergeHydratedBookIndex(book, it) } ?: book }
-                when (val result = WikiLinkResolver.resolve(spec, candidates, selectedBookIds)) {
+                when (val result = WikiLinkResolver.resolve(spec, candidates, selectedBookIds, sourceBook)) {
                     is WikiLinkResolution.Matches -> {
                         val choose: (WikiLinkDestination) -> Unit = { destination ->
                             val book = candidates.first { it.id == destination.bookId }
-                            openWikiDestination(spec, destination, book, tokens.getValue(book.id), alongside, current)
+                            openWikiDestination(spec, destination, book, tokens.getValue(book.id), sourceTab, alongside, current)
                         }
                         if (result.destinations.size == 1) choose(result.destinations.single())
                         else {
@@ -3941,7 +3944,7 @@ class MainActivity : Activity() {
                         }
                     }
                     WikiLinkResolution.Missing -> if (onTable) lookup(false) else {
-                        Toast.makeText(this, getString(R.string.wiki_link_missing, spec.path), Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, getString(R.string.wiki_link_missing, spec.path.ifEmpty { spec.target }), Toast.LENGTH_LONG).show()
                     }
                     WikiLinkResolution.Invalid -> Unit // Checked before loading any indexes.
                 }
@@ -3959,6 +3962,7 @@ class MainActivity : Activity() {
         destination: WikiLinkDestination,
         snapshot: BookRecord,
         token: BookOperationToken,
+        sourceTab: ReaderTab,
         alongside: Boolean,
         current: () -> Boolean,
         addApproved: Boolean = false,
@@ -3966,14 +3970,30 @@ class MainActivity : Activity() {
         if (!current()) return
         val latest = bookById(snapshot.id)
         if (latest == null || latest.uri != snapshot.uri || !tableSessionController.isContentOperationCurrent(token) ||
-            !WikiLinkResolver.mayContain(spec, latest)) {
+            !WikiLinkResolver.mayContain(spec, latest, bookById(sourceTab.bookId))) {
             Toast.makeText(this, R.string.wiki_link_changed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (spec.headings.isNotEmpty() && !latest.indexLoaded && !snapshot.indexLoaded) {
+            setStatus(getString(R.string.wiki_link_loading))
+            libraryStorage.loadIndex(latest) { result ->
+                if (!current()) return@loadIndex
+                if (result is BookIndexLoadResult.Loaded) {
+                    openWikiDestination(spec, destination, result.book, token, sourceTab, alongside, current, addApproved)
+                } else {
+                    Toast.makeText(this, getString(R.string.wiki_link_index_unavailable, latest.fileName), Toast.LENGTH_LONG).show()
+                }
+            }
             return
         }
         val book = if (latest.indexLoaded) latest else mergeHydratedBookIndex(latest, snapshot)
         val entry = destination.entry(book, spec)
         if (entry == null) {
-            val message = if (spec.hasPage) getString(R.string.page_range_error, book.pageCount) else getString(R.string.wiki_link_changed)
+            val message = when {
+                spec.headings.isNotEmpty() -> getString(R.string.wiki_heading_missing, spec.headings.joinToString(" › "), book.fileName)
+                spec.hasPage -> getString(R.string.page_range_error, book.pageCount)
+                else -> getString(R.string.wiki_link_changed)
+            }
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             return
         }
@@ -3983,7 +4003,7 @@ class MainActivity : Activity() {
                 else getString(R.string.wiki_link_add_book_message, book.title)
             AlertDialog.Builder(this).setMessage(message)
                 .setPositiveButton(if (image) R.string.wiki_link_add_album else R.string.wiki_link_add_book) { _, _ ->
-                    openWikiDestination(spec, destination, snapshot, token, alongside, current, addApproved = true)
+                    openWikiDestination(spec, destination, snapshot, token, sourceTab, alongside, current, addApproved = true)
                 }
                 .setNegativeButton(R.string.cancel, null).show()
             return
@@ -3991,11 +4011,24 @@ class MainActivity : Activity() {
         replaceBook(book)
         if (book.id !in selectedBookIds) applyTableSelectionIntent(selectedBookIds + book.id)
         scheduleBookTextIndex(book)
+        if (entry.source == BookmarkSource.MARKDOWN_HEADING && sourceTab.bookId == book.id &&
+            (sourceTab === referenceLocation || !alongside)) {
+            if (sourceTab === referenceLocation) jumpReference(entry.pageIndex) else {
+                clearActiveSearchHighlight()
+                jumpCurrentTab(entry.pageIndex)
+            }
+            return
+        }
         if (alongside) {
-            if (referenceLocation?.anchorKey != entry.identityKey) openBookmarkAlongside(entry)
+            if (entry.source == BookmarkSource.MARKDOWN_HEADING || referenceLocation?.anchorKey != entry.identityKey)
+                openBookmarkAlongside(entry)
             if (book.kind == LibraryItemKind.MARKDOWN && book.markdownContentVersion < MARKDOWN_CONTENT_VERSION) {
                 refreshMarkdownBook(book, notify = false)
             }
+            return
+        }
+        if (entry.source == BookmarkSource.MARKDOWN_HEADING) {
+            openBookmark(entry, newTabRequested = true)
             return
         }
         clearActiveSearchHighlight()

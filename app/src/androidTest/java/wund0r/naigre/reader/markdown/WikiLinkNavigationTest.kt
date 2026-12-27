@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.Canvas
 import android.net.Uri
 import android.os.SystemClock
+import android.text.Spanned
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewConfiguration
@@ -79,7 +80,8 @@ class WikiLinkNavigationTest {
         fun document(name: String, kind: LibraryItemKind): BookRecord {
             val source = File(directory, name).apply { parentFile!!.mkdirs() }
             if (kind == LibraryItemKind.PDF) writePdf(source, 20) else source.writeText(
-                "# Notes\n\n[[downtime.pdf#page=12|Pazuzu]]\n\n[[maps/level 3.jpg]]\n\nSome notes.\n\n" +
+                "# Notes\n\n[[downtime.pdf#page=12|Pazuzu]]\n\n[[maps/level 3.jpg]]\n\n" +
+                    "[[#Fold me]] · [[library#Notes#Long section|Details]] · [[library]]\n\nSome notes.\n\n" +
                     "## Fold me\n\nHidden body.\n\n## Long section\n\n" +
                     (1..80).joinToString("\n\n") { "Paragraph $it with enough text to scroll through the note." },
             )
@@ -315,6 +317,50 @@ class WikiLinkNavigationTest {
             assertEquals(1, reference.javaClass.getDeclaredField("pageIndex").apply { isAccessible = true }.getInt(reference))
             assertEquals(2, tabs(it).size)
         }
+    }
+
+    @Test fun extensionlessHeadingInALibraryNoteOpensAndReusesTheHeadingTab() {
+        launch()
+        clickNoteLink("library#Notes#Long section")
+        dialogButton(R.string.wiki_link_add_book, android.R.id.button1)
+        awaitBook(libraryNote.id, 2)
+        scenario!!.onActivity { activity ->
+            val tab = tabs(activity).last()
+            assertEquals("Details", tab.label)
+            assertEquals(libraryNote.pdfBookmarks.last().identityKey, tab.anchorKey)
+            invoke(activity, "jumpCurrentTab", 1)
+        }
+        backToNotes()
+        open(WikiLinkSpec("library.md#Long section"))
+        awaitBook(libraryNote.id, 2)
+        scenario!!.onActivity { assertEquals(2, tabs(it).size) }
+        backToNotes()
+        clickNoteLink("library")
+        awaitBook(libraryNote.id, 0)
+        backToNotes()
+        open(WikiLinkSpec("library.md", "Different label"))
+        awaitBook(libraryNote.id, 0)
+        scenario!!.onActivity { assertEquals(3, tabs(it).size) }
+    }
+
+    @Test fun localHeadingRevealsAFoldInPlaceAndKeepsTheReferenceIndependent() {
+        launch()
+        scenario!!.onActivity { field<MarkdownSurface>(it, "primaryMarkdownSurface").toggleHeading(1) }
+        clickNoteLink("#Fold me")
+        awaitBook(note.id, 1)
+        scenario!!.onActivity { activity ->
+            val surface = field<MarkdownSurface>(activity, "primaryMarkdownSurface")
+            assertTrue(descendants(surface).filterIsInstance<TextView>().single().text.contains("Hidden body."))
+            assertEquals(1, tabs(activity).size)
+            assertEquals(0, tabs(activity).single().originPageIndex)
+        }
+        open(WikiLinkSpec("library#Long section"), alongside = true)
+        dialogButton(R.string.wiki_link_add_book, android.R.id.button1)
+        awaitReference(libraryNote.id, 2)
+        clickNoteLink("#Fold me", fromReference = true)
+        awaitReference(libraryNote.id, 1)
+        awaitBook(note.id, 1)
+        scenario!!.onActivity { assertEquals(1, tabs(it).size) }
     }
 
     @Test fun singleTapSelectsImmediatelyAndDoubleTapReturnsAfterTheStripRefreshes() {
@@ -1041,6 +1087,12 @@ class WikiLinkNavigationTest {
     private fun open(spec: WikiLinkSpec, alongside: Boolean = false) = scenario!!.onActivity {
         checkNotNull(field<MarkdownSurface>(it, "primaryMarkdownSurface").onWikiLink).invoke(spec, alongside)
     }
+    private fun clickNoteLink(target: String, fromReference: Boolean = false) = scenario!!.onActivity { activity ->
+        val surface = field<MarkdownSurface>(activity, if (fromReference) "referenceMarkdownSurface" else "primaryMarkdownSurface")
+        val text = descendants(surface).filterIsInstance<TextView>().single()
+        val spanned = text.text as Spanned
+        spanned.getSpans(0, spanned.length, WikiLinkSpan::class.java).single { it.spec.target == target }.onClick(text)
+    }
     private fun backToNotes() {
         scenario!!.onActivity { activity ->
             MainActivity::class.java.getDeclaredMethod("switchToTab", Int::class.javaPrimitiveType).apply { isAccessible = true }
@@ -1172,7 +1224,7 @@ class WikiLinkNavigationTest {
         scenario!!.onActivity {
             val reference = field<ReaderTab?>(it, "referenceLocation")
             ready = reference?.bookId == bookId && reference.pageIndex == page &&
-                if (bookId == note.id) field<MarkdownSurface>(it, "referenceMarkdownSurface")
+                if (fixture.any { book -> book.id == bookId && book.kind == LibraryItemKind.MARKDOWN }) field<MarkdownSurface>(it, "referenceMarkdownSurface")
                     .isShowing(field<Map<ReaderTab, MarkdownSurface.ReadingState>>(it, "markdownReadingStates")[reference])
                 else field<ReaderSurface>(it, "referenceSurface").captureViewportState() != null &&
                     field<Set<*>>(it, "referencePendingPageKeys").isEmpty()

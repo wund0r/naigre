@@ -47,8 +47,8 @@ android {
         targetSdk = 36
         // YY.MM.release: increment the final number for every release within the month.
         // versionCode never resets, even when the calendar month changes.
-        versionCode = 68
-        versionName = "26.12.0"
+        versionCode = 69
+        versionName = "26.12.1"
         testInstrumentationRunner = "wund0r.naigre.reader.LocalizationTestRunner"
     }
 

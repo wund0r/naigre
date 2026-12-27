@@ -11,6 +11,8 @@ import org.commonmark.node.Text
 import org.commonmark.parser.Parser
 import org.junit.Assert.*
 import org.junit.Test
+import wund0r.naigre.reader.navigation.BookmarkEntry
+import wund0r.naigre.reader.navigation.BookmarkSource
 import wund0r.naigre.reader.table.BookColor
 import wund0r.naigre.reader.table.BookRecord
 import wund0r.naigre.reader.table.ImageFileRecord
@@ -42,6 +44,62 @@ class WikiLinkTest {
         kind = LibraryItemKind.IMAGE_COLLECTION, pageCount = 2,
         imageFiles = listOf(firstImage, secondImage), sourceRelativePath = "maps",
     )
+
+    private fun note(id: String, path: String, tree: String = "campaign") =
+        book(id, path.substringAfterLast('/'), path).copy(
+            kind = LibraryItemKind.MARKDOWN, uri = "content://provider/tree/$tree/document/$id",
+        )
+
+    @Test fun extensionlessLinksUseOnlyNotesAndKeepTheirAuthoredLabels() {
+        val links = nodes(parse("[[Pepe]] [[NPCs/Pepe#Act II#Secrets]] [[#Round 2]] [[Pepe#Secrets|Rumors]]"))
+            .filterIsInstance<WikiLinkNode>().map { it.spec }
+        assertTrue(links.all { it.valid })
+        assertEquals(listOf("Pepe", "Pepe#Act II#Secrets", "#Round 2", "Rumors"), links.map { it.label })
+        val pepe = note("pepe", "people/pepe.markdown")
+        val books = listOf(pepe, book("pdf", "Pepe.pdf"), album("Pepe"), note("other", "Pepe.md"))
+        val table = books.take(3).mapTo(HashSet()) { it.id }
+        val expected = WikiLinkResolution.Matches(listOf(WikiLinkDestination(pepe.id)), true)
+        assertEquals(expected, WikiLinkResolver.resolve(links.first(), books, table))
+        assertEquals(expected, WikiLinkResolver.resolve(WikiLinkSpec("PEPE.markdown"), books, table))
+        assertEquals(WikiLinkResolution.Missing, WikiLinkResolver.resolve(links.first(), books.slice(1..2), table))
+        assertEquals(WikiLinkResolution.Matches(listOf(WikiLinkDestination(pepe.id), WikiLinkDestination("other")), false),
+            WikiLinkResolver.resolve(links.first(), books, emptySet()))
+    }
+
+    @Test fun qualifiedAndRelativeNotesUseRecordedCampaignPaths() {
+        val source = note("source", "Sessions/Week 1/Outline.md")
+        val target = note("target", "Sessions/NPCs/Пепе.md")
+        val other = note("other", "NPCs/Пепе.md")
+        val anotherTree = note("unrelated", "Sessions/NPCs/Пепе.md", tree = "other")
+        val books = listOf(source, target, other, anotherTree)
+        val selected = books.mapTo(HashSet()) { it.id }
+        fun resolve(link: String, records: List<BookRecord> = books) =
+            WikiLinkResolver.resolve(WikiLinkSpec(link), records, selected, source)
+        fun found(id: String) = WikiLinkResolution.Matches(listOf(WikiLinkDestination(id)), true)
+        assertEquals(found(target.id), resolve("../npcs/пепе#Секреты"))
+        assertEquals(found(source.id), resolve("./Outline"))
+        assertEquals(found(other.id), resolve("NPCs/Пепе"))
+        assertEquals(found(target.id), resolve("NPCs/Пепе", listOf(source, target)))
+        assertEquals(found(source.id), resolve("#Round 2"))
+        assertEquals(WikiLinkResolution.Missing, resolve("../../../NPCs/Пепе"))
+        assertEquals(WikiLinkResolution.Missing, resolve("../NPCs/Пепе", listOf(source, anotherTree)))
+    }
+
+    @Test fun nestedHeadingUsesTheSameDestinationAsSearchAndIgnoresLinkAliases() {
+        val note = note("pepe", "pepe.md")
+        fun heading(path: String, section: Int) = BookmarkEntry(note.id, path.substringAfterLast(" › "), section, path,
+            BookmarkSource.MARKDOWN_HEADING, stableKey = "section-$section")
+        val one = heading("Pepe › Act I › Secrets", 0)
+        val two = heading("Pepe › Act II › Secrets", 3)
+        val indexed = note.copy(pdfBookmarks = listOf(one, two))
+        val destination = WikiLinkDestination(note.id)
+        assertEquals(one, destination.entry(indexed, WikiLinkSpec("#Secrets")))
+        assertEquals(two.copy(title = "Rumors"), destination.entry(indexed, WikiLinkSpec("pepe#act ii#secrets", "Rumors")))
+        assertNull(destination.entry(indexed, WikiLinkSpec("pepe#Missing")))
+        assertNull(destination.entry(indexed, WikiLinkSpec("#Act III#Secrets")))
+        listOf("#", "pepe#", "pepe#Act II##Secrets", "#^block", "file.pdf#Heading", "/outside", "https://host/Note")
+            .forEach { assertFalse(it, WikiLinkSpec(it).valid) }
+    }
 
     @Test fun parserUsesAliasesAndBasenamesAndKeepsOrdinaryMarkdown() {
         val all = nodes(parse("**[[downtime.pdf#page=12|Pazuzu]]** and [[maps/level 3.jpg]] and [web](https://example.org)"))

@@ -118,13 +118,19 @@ Markdown wiki links open files already known to NaIgre: `[[downtime.pdf#page=12|
 shows **Pazuzu** and opens physical PDF page 12; `[[maps/level 3.jpg]]` shows
 **level 3.jpg** and opens that image in its album. PDF/Markdown links without a
 page number open the document's start. Tap to open or reuse a destination tab;
-hold to open the reference pane. Existing destination tabs keep their reading
+hold to open the reference pane. Existing file and PDF-page tabs keep their reading
 position. Table items are matched first; library-only matches prompt before
 adding the book or whole image album to the table. Duplicate matches get a chooser.
 Paths match campaign-relative paths recorded during folder scans. Rescan an older
 folder import to record PDF/Markdown paths; bare filenames and existing image
 album paths also work. In Markdown table cells, escape the alias separator:
 `[[downtime.pdf#page=12\|Pazuzu]]`.
+
+Use `[[Pepe]]` for a Markdown note, `[[Pepe#Secrets]]` for a heading in it,
+and `[[#Round 2]]` to jump within the current pane. Heading jumps reveal folded
+sections. Repeated heading names select the first occurrence in document order.
+Use a parent heading such as `[[Pepe#Act II#Secrets]]` to narrow the match.
+Folder-imported notes also support explicit relative paths such as `[[../NPCs/Pepe]]`.
 
 ## Files, privacy and recovery
 
@@ -179,7 +185,7 @@ book from the table and restarting NaIgre.
 
 ## Current limits
 
-- Read-only: no annotation creation, document editing or Obsidian-style wiki links.
+- Source documents and PDF annotations are read-only.
 - No OCR: scanned PDFs need an existing text layer for full-text results; maps are searched by name.
 - Password-protected PDFs are not supported.
 - Markdown notes are limited to 8 MB; embedded local assets are not loaded.
